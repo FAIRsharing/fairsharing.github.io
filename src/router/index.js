@@ -53,7 +53,7 @@ export async function afterEach(to) {
   }
 }
 
-export function scrollBehavior(to, from, savedPosition) {
+export function scrollBehavior(to, _from, savedPosition) {
   if (to.hash) {
     return new Promise((resolve) => {
       setTimeout(() => {

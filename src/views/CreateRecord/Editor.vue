@@ -138,7 +138,7 @@ export default {
     EditAdditionalInfo,
     Unauthorized,
   },
-  beforeRouteLeave(from) {
+  beforeRouteLeave() {
     let changes = this.getAllChanges;
     if (changes === 0) {
       return;

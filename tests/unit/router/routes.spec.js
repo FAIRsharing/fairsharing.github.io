@@ -119,10 +119,12 @@ describe("Routes", () => {
       el: "#anchorLink",
       behavior: "smooth",
     });
-    expect(scrollBehavior({}, {}, { left: 0, top: 100 })).toStrictEqual({
-      left: 0,
-      top: 100,
-    });
+    const to = router.resolve("/search");
+    const from = router.resolve("/accounts/profile");
+    expect(
+      router.options.scrollBehavior(to, from, { left: 0, top: 100 }),
+    ).toStrictEqual({ left: 0, top: 100 });
+    expect(router.options.scrollBehavior(to, from, null)).toBe(false);
     expect(scrollBehavior({})).toBe(false);
   });
 

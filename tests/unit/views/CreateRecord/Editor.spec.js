@@ -174,7 +174,7 @@ describe("Editor.vue", function () {
       vi.fn(() => true),
     );
     const beforeRouteLeave = wrapper.vm.$options.beforeRouteLeave;
-    expect(beforeRouteLeave.length).toBe(2);
+    expect(beforeRouteLeave.length).toBe(0);
     expect(
       beforeRouteLeave.call(wrapper.vm, { path: "/" }, { path: "/123/edit" }),
     ).toBeUndefined();

@@ -131,7 +131,7 @@ export function createMyRouter(store) {
       name: "search",
       path: "/search",
       component: Records,
-      beforeEnter(to, from) {
+      beforeEnter(to) {
         let [query, modified] = hackSearch(to.query);
         if (modified) {
           return({ name: "search", query: query });

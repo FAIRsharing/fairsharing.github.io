@@ -138,15 +138,16 @@ export default {
     EditAdditionalInfo,
     Unauthorized,
   },
-  beforeRouteLeave(to, from, next) {
+  beforeRouteLeave(to, from) {
     let changes = this.getAllChanges;
     if (changes === 0) {
-      return
+      return;
     } else {
       const answer = window.confirm(
         `Are you sure you want to leave this page? You have ${changes} unsaved modifications.`,
       );
       if (answer) return;
+      return false;
     }
   },
   data() {

@@ -512,7 +512,7 @@ export function createMyRouter(store) {
       path: "/maintenance",
       component: Maintenance,
       beforeEnter(to, from) {
-        isMaintenanceMode(to, from, store);
+        return isMaintenanceMode(to, from, store);
       },
     },
     {
@@ -521,7 +521,7 @@ export function createMyRouter(store) {
       component: NewRecord,
       props: { fairassistOnly: false },
       beforeEnter(to, from) {
-        isLoggedIn(to, from, store);
+        return isLoggedIn(to, from, store);
       },
     },
     {
@@ -530,7 +530,7 @@ export function createMyRouter(store) {
       component: NewRecord,
       props: { fairassistOnly: true },
       beforeEnter(to, from) {
-        isLoggedIn(to, from, store);
+        return isLoggedIn(to, from, store);
       },
     },
     {
@@ -657,7 +657,7 @@ export function createMyRouter(store) {
       path: "/accounts/login",
       component: Login,
       beforeEnter(to, from) {
-        isNotLoggedIn(to, from, store);
+        return isNotLoggedIn(to, from, store);
       },
     },
     {
@@ -665,7 +665,7 @@ export function createMyRouter(store) {
       path: "/accounts/signup",
       component: Signup,
       beforeEnter(to, from) {
-        isNotLoggedIn(to, from, store);
+        return isNotLoggedIn(to, from, store);
       },
     },
     {
@@ -698,7 +698,7 @@ export function createMyRouter(store) {
       path: "/accounts/profile",
       component: User,
       beforeEnter(to, from) {
-        isLoggedIn(to, from, store);
+        return isLoggedIn(to, from, store);
       },
     },
     {
@@ -711,7 +711,7 @@ export function createMyRouter(store) {
       path: "/profiles/edit",
       component: EditProfile,
       beforeEnter(to, from) {
-        isLoggedIn(to, from, store);
+        return isLoggedIn(to, from, store);
       },
     },
     {
@@ -720,7 +720,7 @@ export function createMyRouter(store) {
       component: EditPublicProfile,
       beforeEnter(to, from) {
         if (!store.state.users.user().isLoggedIn) {
-          return "/login";
+          return { name: "Login" };
         }
         if (!store.state.users.user().is_super_curator) {
           return "/";
@@ -733,7 +733,7 @@ export function createMyRouter(store) {
       path: "/profiles/usersList",
       component: UsersList,
       beforeEnter(to, from) {
-        isSuperCurator(to, from, store);
+        return isSuperCurator(to, from, store);
       },
     },
     {
@@ -741,7 +741,7 @@ export function createMyRouter(store) {
       path: "/curator",
       component: Curator,
       beforeEnter(to, from) {
-        isLoggedIn(to, from, store);
+        return isLoggedIn(to, from, store);
       },
     },
     {
@@ -754,7 +754,7 @@ export function createMyRouter(store) {
       path: "/:id/edit",
       component: Editor,
       beforeEnter(to, from) {
-        isLoggedIn(to, from, store);
+        return isLoggedIn(to, from, store);
       },
     },
     {
@@ -814,7 +814,7 @@ export function createMyRouter(store) {
 
 export async function beforeEach(to, from, store) {
   if (to.path !== "/maintenance" && store.state.introspection.maintenanceMode) {
-    return { path: "maintenance" };
+    return { path: "/maintenance" };
   }
 
   //Commenting since the title is handled via +/pages/all/title.js
@@ -836,7 +836,7 @@ export function isLoggedIn(to, from, store) {
     return;
   } else {
     const target = to.path;
-    return{
+    return {
       name: "Login",
       query: { goTo: target },
     };

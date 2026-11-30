@@ -718,7 +718,7 @@ export function createMyRouter(store) {
       name: "EditPublicProfile",
       path: "/profiles/editPublicProfile/:id",
       component: EditPublicProfile,
-      beforeEnter(to, from) {
+      beforeEnter() {
         if (!store.state.users.user().isLoggedIn) {
           return { name: "Login" };
         }

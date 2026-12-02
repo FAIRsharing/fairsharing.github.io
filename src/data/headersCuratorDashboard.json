@@ -149,6 +149,12 @@
       "key": "curator"
     },
     {
+      "title": "Processing Notes",
+      "value": "processingNotes",
+      "sortable": false,
+      "width": 250
+    },
+    {
       "title": "Created by",
       "value": "creator",
       "key": "creator"

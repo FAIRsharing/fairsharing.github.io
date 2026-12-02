@@ -94,7 +94,6 @@ export default defineConfig(async (env) => {
             "src/documentation/process_doc.js",
             "src/store/index.js",
             "src/plugins/**",
-            "src/router/**",
             "tests/**",
             ".eslintrc.cjs",
             "vite.config.mjs",

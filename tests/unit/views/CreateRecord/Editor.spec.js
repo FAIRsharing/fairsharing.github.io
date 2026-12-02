@@ -174,15 +174,21 @@ describe("Editor.vue", function () {
       vi.fn(() => true),
     );
     const beforeRouteLeave = wrapper.vm.$options.beforeRouteLeave;
-    let nextFun = vi.fn();
-    beforeRouteLeave.call(wrapper.vm, "toObj", "fromObj", nextFun);
-    expect(nextFun).toHaveBeenCalledTimes(1);
+    expect(beforeRouteLeave.length).toBe(0);
+    expect(
+      beforeRouteLeave.call(wrapper.vm, { path: "/" }, { path: "/123/edit" }),
+    ).toBeUndefined();
+    expect(window.confirm).not.toHaveBeenCalled();
     $store.state.record.sections.generalInformation.changes = 1;
-    beforeRouteLeave.call(wrapper.vm, "toObj", "fromObj", nextFun);
-    expect(nextFun).toHaveBeenCalledTimes(2);
+    expect(
+      beforeRouteLeave.call(wrapper.vm, { path: "/" }, { path: "/123/edit" }),
+    ).toBeUndefined();
+    expect(window.confirm).toHaveBeenCalledTimes(1);
     window.confirm.mockReturnValue(false);
-    beforeRouteLeave.call(wrapper.vm, "toObj", "fromObj", nextFun);
-    expect(nextFun).toHaveBeenCalledTimes(2);
+    expect(
+      beforeRouteLeave.call(wrapper.vm, { path: "/" }, { path: "/123/edit" }),
+    ).toBe(false);
+    expect(window.confirm).toHaveBeenCalledTimes(2);
     expect(window.confirm).toHaveBeenLastCalledWith(
       "Are you sure you want to leave this page? You have 1 unsaved modifications.",
     );

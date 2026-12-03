@@ -31,6 +31,11 @@ let header = [
     text: "Created by",
     value: "creator",
   },
+  {
+    text: "Processing Notes",
+    value: "processingNotes",
+    sortable: false
+  },
 ];
 usersStore.state.user = function () {
   return {
@@ -98,6 +103,7 @@ describe("Curator -> HiddenRecords.vue", () => {
       curator: "Manolo",
       id: "2669f95",
       idCreator: "234",
+      processingNotes: "None",
       recordNameID: "ShareSfhare (2669f95)",
       type: undefined,
     };

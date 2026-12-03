@@ -1,14 +1,14 @@
 ---
-name: Bug report for users
-about: Create a report to help us improve
+name: Report a problem
+about: Report anything unexpected to assist us in fixing it
 title: ''
-labels: bug
+labels: '' 
 assignees: ''
 
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+**Describe the problem**
+A clear and concise description of what the problem is.
 
 **To Reproduce**
 Steps to reproduce the behavior:
@@ -22,6 +22,7 @@ A clear and concise description of what you expected to happen.
 
 **Screenshots**
 If applicable, add screenshots to help explain your problem.
+If possible, please copy and paste any errors.
 
 **Operating system and browser version**
 Win 10 - Firefox 70.0 (64bits)

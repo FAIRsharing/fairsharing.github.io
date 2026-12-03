@@ -136,7 +136,8 @@
     {
       "title": "Record name (id)",
       "value": "recordNameID",
-      "key": "recordNameID"
+      "key": "recordNameID",
+      "width": 400
     },
     {
       "title": "Date created",
@@ -152,7 +153,7 @@
       "title": "Processing Notes",
       "value": "processingNotes",
       "sortable": false,
-      "width": 250
+      "width": 400
     },
     {
       "title": "Created by",

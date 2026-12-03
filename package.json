@@ -50,7 +50,7 @@
     "shiki": "^4.1.0",
     "sigma": "^2.4.0",
     "simple-analytics-vue": "^3.0.2",
-    "tar": "^7.5.22",
+    "tar": "^8.0.2",
     "trace-unhandled": "^2.0.1",
     "tsparticles": "^4.4.0",
     "undici": "^6.29.1",

@@ -1168,7 +1168,28 @@
       "logo": "iulianna_van_der_lek.jpg",
       "year_active": ["2026"],
       "active": true
-    }
+    },
+    {
+          "name": "Carissa Blecker",
+          "id": 8186,
+          "organisation": [
+            {
+              "id": 3808,
+              "name": "National Institute of Biology"
+            }
+          ],
+          "scope": "ELIXIR Systems Biology Community, Plant sciences",
+          "subject_area": "life_sciences",
+          "orcid": "0000-0003-1617-7145",
+          "early_adopter": false,
+          "show_more": false,
+          "twitter": "",
+          "linkedin": "",
+          "mastodon": "",
+          "logo": "iulianna_van_der_lek.jpg",
+          "year_active": ["2027"],
+          "active": false
+        }
   ],
   "quotes": [
     {

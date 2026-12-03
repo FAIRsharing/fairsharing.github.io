@@ -52,6 +52,9 @@
                 {{ props.item.curator }}
               </td>
               <td>
+                {{ props.item.processingNotes }}
+              </td>
+              <td>
                 <div v-if="props.item.creator === 'unknown'">
                   {{ props.item.creator }}
                 </div>
@@ -129,20 +132,23 @@ export default {
           recordNameID: `${item.name} (${item.id})`,
           type: item.type,
           id: item.id,
+          processingNotes: item.processingNotes
+            ? item.processingNotes.note
+            : "None",
         };
         object.createdAt = this.formatDate(item.createdAt);
         if (item.curator) {
           object.curator = item.curator.username;
         }
         else {
-          object.curator = "none";
+          object.curator = "None";
         }
         if (item.creator) {
           object.creator = item.creator.username;
           object.idCreator = item.creator.id;
         }
         else {
-          object.creator = "unknown";
+          object.creator = "Unknown";
         }
         this.hiddenRecords.push(object);
       });

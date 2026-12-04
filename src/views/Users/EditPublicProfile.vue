@@ -106,13 +106,16 @@
               </v-col>
             </v-row>
             <v-btn
-              class="bg-primary mr-5 text-white"
+             :loading="loading"
+              color="success"
+              class="mr-5"
               type="submit"
               variant="elevated"
             >
               Update Profile
             </v-btn>
             <v-btn
+              :loading="deleteLoader"
               color="error"
               variant="elevated"
               @click.prevent="dialog = true"
@@ -124,19 +127,18 @@
       </v-col>
     </v-row>
 
-    <v-dialog v-model="dialog" max-width="290">
+    <v-dialog v-model="dialog" max-width="500">
       <v-card>
-        <v-card-title class="text-h6">
+        <v-card-title class="text-h6" style="white-space: normal">
           Are you sure you want to delete the user account?
         </v-card-title>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn color="gray darken-1" variant="text" @click="dialog = false">
+        <v-card-actions class="d-flex justify-center">
+          <v-btn color="warning" variant="elevated" @click="dialog = false">
             No
           </v-btn>
           <v-btn
             color="red-darken-1"
-            variant="text"
+            variant="elevated"
             @click="
               dialog = false;
               deleteAccount();
@@ -183,6 +185,7 @@ export default {
     return {
       valid: false,
       loading: false,
+      deleteLoader: false,
       pageLoad: true,
       dialog: false,
       data: {
@@ -332,11 +335,17 @@ export default {
       await this.updatePublicUser(data);
       await this.loadUser();
       this.loading = false;
+      if (typeof window !== "undefined") {
+        window.scrollTo({
+          top: 0,
+          behavior: "smooth",
+        });
+      }
     },
     async deleteAccount() {
-      this.loading = true;
+      this.deleteLoader = true;
       await this.deletePublicUser(this.$route.params.id);
-      this.loading = false;
+      this.deleteLoader = false;
       this.$router.go();
     },
     isDisabled(name) {

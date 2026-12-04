@@ -346,7 +346,7 @@ export default {
       this.deleteLoader = true;
       await this.deletePublicUser(this.$route.params.id);
       this.deleteLoader = false;
-      this.$router.go();
+      await this.$router.push({ path: "/accounts/profile" });
     },
     isDisabled(name) {
       const _module = this;

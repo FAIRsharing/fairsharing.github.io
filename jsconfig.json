@@ -1,4 +1,4 @@
 {
-  "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["src/*"] } },
+  "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["src/*", "src/*.vue"] } },
   "exclude": ["node_modules", "dist", "dist_*", "coverage", "documentation"]
 }

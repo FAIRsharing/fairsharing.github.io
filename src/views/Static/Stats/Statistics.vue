@@ -3,7 +3,9 @@
     <v-container fluid>
       <v-card-title class="justify-center" primary-title>
         <div class="text-center mb-4">
-          <h3 class="text-h5 accent-2-text">Summary Statistics</h3>
+          <v-lazy>
+            <StatisticsBlock compact />
+          </v-lazy>
           <small>(click on pie sectors or bars to access specific data)</small>
         </div>
       </v-card-title>
@@ -406,6 +408,7 @@ import StatsPolicy from "@/components/Static/Statistics/StatsPolicy.vue";
 import StatsStandard from "@/components/Static/Statistics/StatsStandard.vue";
 import GraphClient from "@/lib/GraphClient/GraphClient.js";
 import getRecordStats from "@/lib/GraphClient/queries/getRecordStats.json";
+import StatisticsBlock from "@/components/Home/StatisticsBlock";
 
 const client = new GraphClient();
 
@@ -418,6 +421,7 @@ export default {
     StatsStandard,
     StatsPolicy,
     StatsDB,
+    StatisticsBlock
   },
   data() {
     return {

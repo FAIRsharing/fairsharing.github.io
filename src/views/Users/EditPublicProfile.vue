@@ -303,6 +303,16 @@ export default {
   computed: {
     ...mapState("users", ["currentPublicUser", "messages", "user"]),
   },
+  watch: {
+    async "$route.params.id"() {
+      this.clearMessages();
+      this.pageLoad = true;
+      await this.loadUser();
+    },
+  },
+  beforeMount() {
+    this.clearMessages();
+  },
   async mounted() {
     await this.loadUser();
   },
@@ -315,7 +325,7 @@ export default {
       "updatePublicUser",
       "deletePublicUser",
     ]),
-    ...mapMutations("users", ["cleanStore"]),
+    ...mapMutations("users", ["cleanStore", "clearMessages"]),
     async updatePublicProfile() {
       this.loading = true;
       this.$store.commit("users/setMessage", {

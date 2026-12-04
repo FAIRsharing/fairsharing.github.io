@@ -442,6 +442,7 @@ export default {
     },
   },
   async created() {
+    this.$store.commit("users/clearMessages");
     this.loading = true;
     await Promise.all([
       this.getUser(), // REST & GQL -- OK

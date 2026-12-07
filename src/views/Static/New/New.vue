@@ -12,12 +12,7 @@
         >
           FAIRsharing Team</a
         >
-        curates and integrates <b>descriptions</b> of community resources such
-        as standards and databases, progressively linking both to policies. Our
-        curation team keeps track of every record, but resource developers are
-        the experts. We encourage you to take ownership of your resources'
-        records and help us keep your standard, database or policy description
-        up to date. If we already describe your resource,
+        curates and integrates descriptions of community resources such as standards and databases, progressively linking both to policies. Our curation team keeps track of every record, but resource developers are the experts. We encourage you to take ownership of your resources' records and help us keep your standard, database or policy description up to date. If we already describe your resource,
         <a
           class="underline-effect"
           href="https://fairsharing.gitbook.io/fairsharing/#claiming-a-record"
@@ -34,6 +29,15 @@
         it as necessary. If your resource is missing, please keep reading to
         start a new record submission.
       </p>
+      <p style="font-size: 1.2rem">Before submitting a new record, please check that your resource is <a
+        class="underline-effect"
+        href="https://fairsharing.gitbook.io/fairsharing#what-belongs-in-fairsharing"
+        target="_blank"
+        >in scope</a>: it must be a standard, database or policy that provides a clear and reusable benefit to the research community. Resources whose primary purpose is commercial or promotional, without substantive research value, are <a
+          class="underline-effect"
+          href="https://fairsharing.gitbook.io/fairsharing#out-of-scope-resources"
+          target="_blank"
+          >not accepted</a>.</p>
     </v-sheet>
     <div v-if="newData.firstBlock" class="mt-2">
       <v-container>

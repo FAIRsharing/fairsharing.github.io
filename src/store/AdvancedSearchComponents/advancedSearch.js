@@ -1,12 +1,12 @@
-import { jsonToGraphQLQuery } from "json-to-graphql-query";
-import { isBoolean, isObject } from "lodash-es";
-
 import GraphClient from "@/lib/GraphClient/GraphClient.js";
 import advancedQuery from "@/lib/GraphClient/queries/getAdvancedSearch.json";
-import { uniqueValues } from "@/utils/advancedSearchUtils";
+import {
+  decodeAdvancedSearchQuery,
+  encodeAdvancedSearchQuery,
+} from "@/utils/advancedSearchUrl";
+import { buildAdvancedSearchWhere } from "@/utils/advancedSearchUtils";
 
-const CLIENT = new GraphClient(),
-  ADVANCED_TAGS = JSON.parse(JSON.stringify(advancedQuery));
+const CLIENT = new GraphClient();
 
 const state = {
   advancedSearchText: "",
@@ -17,6 +17,8 @@ const state = {
     fields: [],
   },
   advancedSearchResponse: [],
+  completedSearch: null,
+  requestId: 0,
   loadingStatus: false,
   errorStatus: false,
   editDialogStatus: false,
@@ -24,134 +26,55 @@ const state = {
 };
 
 const actions = {
-  async fetchAdvancedSearchResults({ commit }, advancedSearchTerm) {
-    state.advancedSearchQuery["fields"] = [];
-    commit("setLoadingStatus", true);
-    state.advancedSearchQuery["operator"] =
-      state.advancedSearch["operatorIdentifier"];
-    /* istanbul ignore next */
-    if (
-      state.advancedSearch["children"] &&
-      state.advancedSearch["children"].length
-    ) {
-      state.advancedSearch["children"].forEach((item) => {
-        if (item["children"] && item["children"].length) {
-          let fieldsObj = {};
-          let fieldValue = [] || Boolean;
-          let fieldTypeValue = [];
-          fieldsObj["operator"] = item["operatorIdentifier"];
-          const mergedValues = uniqueValues(item["children"]);
-
-          mergedValues.forEach((params) => {
-            let fieldKey = params["identifier"];
-            //Changing databasetype/standardtype/policytype keyname to 'type'
-            //to pass as a required key for advancedSearch query
-            if (
-              fieldKey === "databasetype" ||
-              fieldKey === "standardtype" ||
-              fieldKey === "policytype" ||
-              fieldKey === "fairassisttype"
-            ) {
-              fieldKey = "type";
-              let valuesArr = [];
-              params["value"].forEach((item) => {
-                if (isObject(item)) {
-                  valuesArr.push(item.value);
-                }
-                else {
-                  valuesArr.push(item);
-                }
-              });
-              fieldTypeValue.push(valuesArr);
-              fieldTypeValue = fieldTypeValue.flatMap((value) => value);
-              fieldValue = fieldTypeValue;
-            }
-            else {
-              if (Array.isArray(params["value"])) {
-                let valuesArr = [];
-                params["value"].forEach((item) => {
-                  if (isObject(item)) {
-                    valuesArr.push(item.value);
-                  }
-                  else {
-                    valuesArr.push(item);
-                  }
-                });
-                fieldValue = valuesArr;
-              }
-              else if (isBoolean(params["value"])) {
-                fieldValue = params["value"];
-              }
-              else if (params["value"]) {
-                //When string is boolean value, convert to boolean format
-                if (params["value"] === "true" || params["value"] === "false") {
-                  fieldValue = JSON.parse(params["value"]);
-                }
-                else {
-                  fieldValue = [params["value"]];
-                }
-              }
-            }
-            if (fieldValue && fieldValue.length) {
-              fieldValue = fieldValue.map((e) => e.toLowerCase());
-              fieldsObj[fieldKey] = fieldValue;
-            }
-            else if (isBoolean(fieldValue)) {
-              fieldsObj[fieldKey] = fieldValue;
-            }
-          });
-
-          state.advancedSearchQuery["fields"].push(fieldsObj);
-        }
-      });
+  loadAdvancedSearchQuery({ commit, dispatch }, query) {
+    const decoded = decodeAdvancedSearchQuery(query);
+    commit("setEditDialogStatus", false);
+    if (Object.keys(query).length)
+      commit("setAdvancedSearchDialogStatus", false);
+    if (!decoded) {
+      commit("resetAdvancedSearch");
+      if (Object.keys(query).length) commit("setError", true);
+      return;
     }
 
-    commit("setAdvancedSearchQuery", state.advancedSearchQuery);
+    commit("setAdvancedSearch", decoded.search);
+    commit("setEditAdvancedSearch", decoded.search);
+    return dispatch("fetchAdvancedSearchResults", decoded.searchText);
+  },
 
-    //Below is the format required for jsonToGraphQlQuery
-    let parentQuery = {};
-    parentQuery["query"] = {};
-    parentQuery["__args"] = state.advancedSearchQuery;
-    parentQuery.query["__args"] = {
-      where: state.advancedSearchQuery,
-    };
-    let graphqlQuery = jsonToGraphQLQuery(parentQuery, {
-      pretty: true,
-    });
-    graphqlQuery = graphqlQuery.replace("query", "").trim();
-    graphqlQuery = graphqlQuery.match(/^\((.*)\)$/)[1];
-    let whereObj = graphqlQuery.replace("where:", "");
-
-    if (advancedSearchTerm) {
-      commit("setAdvancedSearchText", advancedSearchTerm);
-      ADVANCED_TAGS.queryParam = {
-        q: state.advancedSearchText,
-        where: whereObj,
-      };
-    }
-    else {
-      commit("setAdvancedSearchText", "");
-      ADVANCED_TAGS.queryParam = {
-        where: whereObj,
-      };
-    }
+  async fetchAdvancedSearchResults({ commit, state }, advancedSearchTerm) {
+    commit("startAdvancedSearchRequest");
+    const requestId = state.requestId;
 
     try {
-      let response = await CLIENT.executeQuery(ADVANCED_TAGS);
-      commit("setAdvancedSearchResponse", response["advancedSearch"]);
-      if (!response["error"]) {
-        commit("setError", false);
-        commit("setAdvancedSearchResponse", response["advancedSearch"]);
-      }
-      else {
+      const search = state.advancedSearch;
+      const where = buildAdvancedSearchWhere(search);
+      const urlQuery = encodeAdvancedSearchQuery(search, advancedSearchTerm);
+      const queryArguments = advancedSearchTerm
+        ? { q: advancedSearchTerm, where }
+        : { where };
+
+      commit("setAdvancedSearchQuery", where);
+      commit("setAdvancedSearchText", advancedSearchTerm || "");
+
+      const response = await CLIENT.executeQuery({
+        ...advancedQuery,
+        queryArguments,
+      });
+      if (state.requestId !== requestId) return;
+      if (!Array.isArray(response?.advancedSearch) || response.error) {
         commit("setError", true);
+        return;
       }
+
+      commit("setAdvancedSearchResponse", response.advancedSearch);
+      if (urlQuery)
+        commit("setCompletedAdvancedSearch", { urlQuery, params: where });
+    } catch {
+      if (state.requestId === requestId) commit("setError", true);
+    } finally {
+      if (state.requestId === requestId) commit("setLoadingStatus", false);
     }
-    catch (error) {
-      /* istanbul ignore next */
-      commit("setError", true);
-    }
-    commit("setLoadingStatus", false);
   },
 
   resetAdvancedSearchResponse({ commit }) {
@@ -160,6 +83,16 @@ const actions = {
 };
 
 const mutations = {
+  startAdvancedSearchRequest(state) {
+    state.requestId++;
+    state.loadingStatus = true;
+    state.errorStatus = false;
+    state.advancedSearchResponse = [];
+    state.completedSearch = null;
+  },
+  setCompletedAdvancedSearch(state, completedSearch) {
+    state.completedSearch = completedSearch;
+  },
   setAdvancedSearchText(state, advancedSearchText) {
     state.advancedSearchText = advancedSearchText;
   },
@@ -176,6 +109,11 @@ const mutations = {
     state.loadingStatus = loadingStatus;
   },
   resetAdvancedSearch(state) {
+    state.requestId++;
+    state.loadingStatus = false;
+    state.errorStatus = false;
+    state.completedSearch = null;
+    state.advancedSearchText = "";
     state.advancedSearch = {};
     state.editAdvancedSearch = {};
     state.advancedSearchQuery = {
@@ -203,6 +141,9 @@ const mutations = {
 };
 
 const getters = {
+  getCompletedAdvancedSearch(state) {
+    return state.completedSearch;
+  },
   getAdvancedSearchText(state) {
     return state.advancedSearchText;
   },

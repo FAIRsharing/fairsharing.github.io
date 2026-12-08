@@ -26,29 +26,98 @@
     
     <section>
         <article>
-            <pre class="prettyprint source linenums"><code>import {uniqWith} from "lodash-es";
-import {mapGetters} from "vuex";
+            <pre class="prettyprint source linenums"><code>import { cloneDeep, uniqBy } from "lodash-es";
+import { mapGetters } from "vuex";
+
+const recordTypeAliases = new Set([
+  "databasetype",
+  "standardtype",
+  "policytype",
+  "fairassisttype",
+]);
+
+const optionValue = (value) => value?.value ?? value;
+const isBooleanValue = (value) =>
+  typeof value === "boolean" || value === "true" || value === "false";
 
 /**
- * Removes duplicate values in a set and returns unique values
- * @returns {Array} Array with non-duplicate values
+ * Merge repeated list rules without modifying the editable rules or option objects.
+ * Keep scalar boolean rules separate so conflicting values can be detected.
  */
-const uniqueValues = (item) => {
-  let merged = uniqWith(item, (pre, cur) => {
-    if (pre.identifier === cur.identifier) {
-      cur["value"] = cur["value"] + "," + pre["value"];
-      //Combine string values from different text-fields in same set and convert in into array
-      /*istanbul ignore else */
-      if (typeof cur["value"] === "string") {
-        cur["value"] = cur["value"].split(",");
-      }
-      //Remove duplicates and create unique array
-      cur["value"] = [...new Set(cur["value"])];
-      return true;
+const uniqueValues = (rules) => {
+  const mergedRules = [];
+  const listRules = new Map();
+
+  for (const rule of cloneDeep(rules)) {
+    const { identifier, value } = rule;
+    const previous = listRules.get(identifier);
+    if (isBooleanValue(value) || !previous) {
+      mergedRules.push(rule);
+      if (!isBooleanValue(value)) listRules.set(identifier, rule);
+    } else {
+      previous.value = uniqBy([].concat(previous.value, value), optionValue);
     }
-    return false;
-  });
-  return merged;
+  }
+
+  return mergedRules;
+};
+
+const hasUnsupportedFilterNesting = ({ children = [] }) =>
+  children.some(
+    (group) =>
+      Object.hasOwn(group, "identifier") ||
+      group.children?.some((rule) => Array.isArray(rule.children)),
+  );
+
+/**
+ * Translate the builder's flat groups to GraphQL filter fields.
+ */
+const buildAdvancedSearchWhere = (query) => {
+  if (hasUnsupportedFilterNesting(query)) {
+    throw new Error("Advanced Search requires one level of filter groups.");
+  }
+
+  const fields = [];
+  for (const group of query.children ?? []) {
+    const filters = new Map();
+    for (const { identifier, value } of group.children ?? []) {
+      if (
+        value == null ||
+        value === "" ||
+        (Array.isArray(value) &amp;&amp; !value.length)
+      ) {
+        continue;
+      }
+
+      const key = recordTypeAliases.has(identifier) ? "type" : identifier;
+      const previous = filters.get(key);
+      const normalized = isBooleanValue(value)
+        ? value === true || value === "true"
+        : [].concat(value).map((item) => optionValue(item).toLowerCase());
+
+      if (previous === undefined) {
+        filters.set(
+          key,
+          Array.isArray(normalized) ? [...new Set(normalized)] : normalized,
+        );
+      } else if (Array.isArray(previous) &amp;&amp; Array.isArray(normalized)) {
+        filters.set(key, [...new Set([...previous, ...normalized])]);
+      } else if (previous !== normalized) {
+        throw new Error(
+          `Conflicting values for Advanced Search filter "${key}".`,
+        );
+      }
+    }
+
+    if (filters.size) {
+      fields.push({
+        operator: group.operatorIdentifier,
+        ...Object.fromEntries(filters),
+      });
+    }
+  }
+
+  return { operator: query.operatorIdentifier, fields };
 };
 
 /**
@@ -85,7 +154,13 @@ const recordTypes = {
   },
 };
 
-export { recordTypes, removeItem, uniqueValues };
+export {
+  buildAdvancedSearchWhere,
+  hasUnsupportedFilterNesting,
+  recordTypes,
+  removeItem,
+  uniqueValues,
+};
 </code></pre>
         </article>
     </section>
@@ -96,13 +171,13 @@ export { recordTypes, removeItem, uniqueValues };
 </div>
 
 <nav>
-    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-Home.html">Home</a></li><li><a href="module-Login.html">Login</a></li><li><a href="module-NewRecord.html">NewRecord</a></li><li><a href="module-Pagination.html">Pagination</a></li><li><a href="module-Signup.html">Signup</a></li><li><a href="module-User.html">User</a></li></ul><h3>Namespaces</h3><ul><li><a href="Static.html">Static</a></li></ul><h3>Classes</h3><ul><li><a href="ExternalRESTClients.html">ExternalRESTClients</a></li><li><a href="GraphQLClient.html">GraphQLClient</a></li><li><a href="RESTClient.html">RESTClient</a></li></ul><h3>Global</h3><ul><li><a href="global.html#buildFacets">buildFacets</a></li><li><a href="global.html#buildFilters">buildFilters</a></li><li><a href="global.html#deleteProcessingNotes">deleteProcessingNotes</a></li><li><a href="global.html#filtersStore">filtersStore</a></li><li><a href="global.html#hackSearch">hackSearch</a></li><li><a href="global.html#hasValue">hasValue</a></li><li><a href="global.html#introspectionStore">introspectionStore</a></li><li><a href="global.html#isAllowedSize">isAllowedSize</a></li><li><a href="global.html#isBluesky">isBluesky</a></li><li><a href="global.html#isEmail">isEmail</a></li><li><a href="global.html#isEmailOrUrl">isEmailOrUrl</a></li><li><a href="global.html#isImage">isImage</a></li><li><a href="global.html#isLongEnough">isLongEnough</a></li><li><a href="global.html#isMastodon">isMastodon</a></li><li><a href="global.html#isOrcid">isOrcid</a></li><li><a href="global.html#isRequired">isRequired</a></li><li><a href="global.html#isUrl">isUrl</a></li><li><a href="global.html#ownKeys">ownKeys</a></li><li><a href="global.html#paramsAreExpired">paramsAreExpired</a></li><li><a href="global.html#parseParam">parseParam</a></li><li><a href="global.html#recordStore">recordStore</a></li><li><a href="global.html#recordTypes">recordTypes</a></li><li><a href="global.html#recordsStore">recordsStore</a></li><li><a href="global.html#removeItem">removeItem</a></li><li><a href="global.html#saveProcessingNotes">saveProcessingNotes</a></li><li><a href="global.html#states">states</a></li><li><a href="global.html#uniqueValues">uniqueValues</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-Home.html">Home</a></li><li><a href="module-Login.html">Login</a></li><li><a href="module-NewRecord.html">NewRecord</a></li><li><a href="module-Pagination.html">Pagination</a></li><li><a href="module-Signup.html">Signup</a></li><li><a href="module-User.html">User</a></li></ul><h3>Namespaces</h3><ul><li><a href="Static.html">Static</a></li></ul><h3>Classes</h3><ul><li><a href="ExternalRESTClients.html">ExternalRESTClients</a></li><li><a href="GraphQLClient.html">GraphQLClient</a></li><li><a href="RESTClient.html">RESTClient</a></li></ul><h3>Global</h3><ul><li><a href="global.html#buildAdvancedSearchWhere">buildAdvancedSearchWhere</a></li><li><a href="global.html#buildFacets">buildFacets</a></li><li><a href="global.html#buildFilters">buildFilters</a></li><li><a href="global.html#decodeAdvancedSearchQuery">decodeAdvancedSearchQuery</a></li><li><a href="global.html#deleteProcessingNotes">deleteProcessingNotes</a></li><li><a href="global.html#encodeAdvancedSearchQuery">encodeAdvancedSearchQuery</a></li><li><a href="global.html#filtersStore">filtersStore</a></li><li><a href="global.html#hackSearch">hackSearch</a></li><li><a href="global.html#hasValue">hasValue</a></li><li><a href="global.html#introspectionStore">introspectionStore</a></li><li><a href="global.html#isAllowedSize">isAllowedSize</a></li><li><a href="global.html#isBluesky">isBluesky</a></li><li><a href="global.html#isEmail">isEmail</a></li><li><a href="global.html#isEmailOrUrl">isEmailOrUrl</a></li><li><a href="global.html#isImage">isImage</a></li><li><a href="global.html#isLongEnough">isLongEnough</a></li><li><a href="global.html#isMastodon">isMastodon</a></li><li><a href="global.html#isOrcid">isOrcid</a></li><li><a href="global.html#isRequired">isRequired</a></li><li><a href="global.html#isUrl">isUrl</a></li><li><a href="global.html#ownKeys">ownKeys</a></li><li><a href="global.html#paramsAreExpired">paramsAreExpired</a></li><li><a href="global.html#parseParam">parseParam</a></li><li><a href="global.html#recordStore">recordStore</a></li><li><a href="global.html#recordTypes">recordTypes</a></li><li><a href="global.html#recordsStore">recordsStore</a></li><li><a href="global.html#removeItem">removeItem</a></li><li><a href="global.html#saveProcessingNotes">saveProcessingNotes</a></li><li><a href="global.html#states">states</a></li><li><a href="global.html#uniqueValues">uniqueValues</a></li></ul>
 </nav>
 
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Mon Dec 07 2026 14:10:56 GMT+0000 (Coordinated Universal Time)
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Tue Dec 08 2026 16:00:55 GMT+0000 (Coordinated Universal Time)
 </footer>
 
 <script> prettyPrint(); </script>

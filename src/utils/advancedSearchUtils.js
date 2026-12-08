@@ -1,26 +1,95 @@
-import {uniqWith} from "lodash-es";
-import {mapGetters} from "vuex";
+import { cloneDeep, uniqBy } from "lodash-es";
+import { mapGetters } from "vuex";
+
+const recordTypeAliases = new Set([
+  "databasetype",
+  "standardtype",
+  "policytype",
+  "fairassisttype",
+]);
+
+const optionValue = (value) => value?.value ?? value;
+const isBooleanValue = (value) =>
+  typeof value === "boolean" || value === "true" || value === "false";
 
 /**
- * Removes duplicate values in a set and returns unique values
- * @returns {Array} Array with non-duplicate values
+ * Merge repeated list rules without modifying the editable rules or option objects.
+ * Keep scalar boolean rules separate so conflicting values can be detected.
  */
-const uniqueValues = (item) => {
-  let merged = uniqWith(item, (pre, cur) => {
-    if (pre.identifier === cur.identifier) {
-      cur["value"] = cur["value"] + "," + pre["value"];
-      //Combine string values from different text-fields in same set and convert in into array
-      /*istanbul ignore else */
-      if (typeof cur["value"] === "string") {
-        cur["value"] = cur["value"].split(",");
-      }
-      //Remove duplicates and create unique array
-      cur["value"] = [...new Set(cur["value"])];
-      return true;
+const uniqueValues = (rules) => {
+  const mergedRules = [];
+  const listRules = new Map();
+
+  for (const rule of cloneDeep(rules)) {
+    const { identifier, value } = rule;
+    const previous = listRules.get(identifier);
+    if (isBooleanValue(value) || !previous) {
+      mergedRules.push(rule);
+      if (!isBooleanValue(value)) listRules.set(identifier, rule);
+    } else {
+      previous.value = uniqBy([].concat(previous.value, value), optionValue);
     }
-    return false;
-  });
-  return merged;
+  }
+
+  return mergedRules;
+};
+
+const hasUnsupportedFilterNesting = ({ children = [] }) =>
+  children.some(
+    (group) =>
+      Object.hasOwn(group, "identifier") ||
+      group.children?.some((rule) => Array.isArray(rule.children)),
+  );
+
+/**
+ * Translate the builder's flat groups to GraphQL filter fields.
+ */
+const buildAdvancedSearchWhere = (query) => {
+  if (hasUnsupportedFilterNesting(query)) {
+    throw new Error("Advanced Search requires one level of filter groups.");
+  }
+
+  const fields = [];
+  for (const group of query.children ?? []) {
+    const filters = new Map();
+    for (const { identifier, value } of group.children ?? []) {
+      if (
+        value == null ||
+        value === "" ||
+        (Array.isArray(value) && !value.length)
+      ) {
+        continue;
+      }
+
+      const key = recordTypeAliases.has(identifier) ? "type" : identifier;
+      const previous = filters.get(key);
+      const normalized = isBooleanValue(value)
+        ? value === true || value === "true"
+        : [].concat(value).map((item) => optionValue(item).toLowerCase());
+
+      if (previous === undefined) {
+        filters.set(
+          key,
+          Array.isArray(normalized) ? [...new Set(normalized)] : normalized,
+        );
+      } else if (Array.isArray(previous) && Array.isArray(normalized)) {
+        filters.set(key, [...new Set([...previous, ...normalized])]);
+      } else if (previous !== normalized) {
+        throw new Error(
+          `Conflicting values for Advanced Search filter "${key}".`,
+        );
+      }
+    }
+
+    if (filters.size) {
+      fields.push({
+        operator: group.operatorIdentifier,
+        ...Object.fromEntries(filters),
+      });
+    }
+  }
+
+  return { operator: query.operatorIdentifier, fields };
 };
 
 /**
@@ -57,4 +126,10 @@ const recordTypes = {
   },
 };
 
-export { recordTypes, removeItem, uniqueValues };
+export {
+  buildAdvancedSearchWhere,
+  hasUnsupportedFilterNesting,
+  recordTypes,
+  removeItem,
+  uniqueValues,
+};

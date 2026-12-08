@@ -52,10 +52,12 @@
       class="ma-2 selectionWrapper d-flex flex-column"
     >
       &lt;div class="chips-holder mb-2">
+        &lt;p v-if="item.operator === '_not'" class="mx-2 mt-2 mb-0">
+          Exclude records matching any of these filters
+        &lt;/p>
         &lt;div
-          v-for="([key, value], idx) in Object.entries(item)"
-          id="individualChips"
-          :key="idx"
+          v-for="[key, value] in filterEntries(item)"
+          :key="key"
           class="individualChips d-flex flex-column align-center"
         >
           &lt;div
@@ -121,17 +123,14 @@ export default {
   },
 
   methods: {
-    /**
-     * Print the within selection operator (_and/_or)
-     * @param {Object} item - Selection object
-     * @returns {String} operator - Operator _and/_or formatted as and/or
-     */
-    printSelectedOperator(item) {
-      let operatorValue;
-      for (let i = 0; i &lt; Object.entries(item).length; i++) {
-        operatorValue = Object.entries(item)[0][1];
-      }
-      return this.printOperator(operatorValue);
+    filterEntries(group) {
+      return Object.entries(group).filter(([key]) => key !== "operator");
+    },
+
+    printSelectedOperator(group) {
+      return this.printOperator(
+        group.operator === "_not" ? "_or" : group.operator,
+      );
     },
 
     /**
@@ -147,8 +146,7 @@ export default {
         }
         if (value === false || value[0] === "false") {
           return "false";
-        }
-        else {
+        } else {
           refinedValues = value
             .map((item) => this.cleanString(item))
             .join(" OR ");
@@ -179,6 +177,7 @@ export default {
     printOperator(value) {
       if (value === "_and") return "And";
       else if (value === "_or") return "Or";
+      else if (value === "_not") return "Not";
     },
 
     /**
@@ -250,10 +249,6 @@ export default {
         text-overflow: ellipsis;
         width: 100%;
       }
-      &amp;:first-child {
-        display: none !important;
-      }
-
       &amp;:last-child {
         .operatorChip {
           display: none !important;
@@ -273,13 +268,13 @@ export default {
 </div>
 
 <nav>
-    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-Home.html">Home</a></li><li><a href="module-Login.html">Login</a></li><li><a href="module-NewRecord.html">NewRecord</a></li><li><a href="module-Pagination.html">Pagination</a></li><li><a href="module-Signup.html">Signup</a></li><li><a href="module-User.html">User</a></li></ul><h3>Namespaces</h3><ul><li><a href="Static.html">Static</a></li></ul><h3>Classes</h3><ul><li><a href="ExternalRESTClients.html">ExternalRESTClients</a></li><li><a href="GraphQLClient.html">GraphQLClient</a></li><li><a href="RESTClient.html">RESTClient</a></li></ul><h3>Global</h3><ul><li><a href="global.html#buildFacets">buildFacets</a></li><li><a href="global.html#buildFilters">buildFilters</a></li><li><a href="global.html#deleteProcessingNotes">deleteProcessingNotes</a></li><li><a href="global.html#filtersStore">filtersStore</a></li><li><a href="global.html#hackSearch">hackSearch</a></li><li><a href="global.html#hasValue">hasValue</a></li><li><a href="global.html#introspectionStore">introspectionStore</a></li><li><a href="global.html#isAllowedSize">isAllowedSize</a></li><li><a href="global.html#isBluesky">isBluesky</a></li><li><a href="global.html#isEmail">isEmail</a></li><li><a href="global.html#isEmailOrUrl">isEmailOrUrl</a></li><li><a href="global.html#isImage">isImage</a></li><li><a href="global.html#isLongEnough">isLongEnough</a></li><li><a href="global.html#isMastodon">isMastodon</a></li><li><a href="global.html#isOrcid">isOrcid</a></li><li><a href="global.html#isRequired">isRequired</a></li><li><a href="global.html#isUrl">isUrl</a></li><li><a href="global.html#ownKeys">ownKeys</a></li><li><a href="global.html#paramsAreExpired">paramsAreExpired</a></li><li><a href="global.html#parseParam">parseParam</a></li><li><a href="global.html#recordStore">recordStore</a></li><li><a href="global.html#recordTypes">recordTypes</a></li><li><a href="global.html#recordsStore">recordsStore</a></li><li><a href="global.html#removeItem">removeItem</a></li><li><a href="global.html#saveProcessingNotes">saveProcessingNotes</a></li><li><a href="global.html#states">states</a></li><li><a href="global.html#uniqueValues">uniqueValues</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-Home.html">Home</a></li><li><a href="module-Login.html">Login</a></li><li><a href="module-NewRecord.html">NewRecord</a></li><li><a href="module-Pagination.html">Pagination</a></li><li><a href="module-Signup.html">Signup</a></li><li><a href="module-User.html">User</a></li></ul><h3>Namespaces</h3><ul><li><a href="Static.html">Static</a></li></ul><h3>Classes</h3><ul><li><a href="ExternalRESTClients.html">ExternalRESTClients</a></li><li><a href="GraphQLClient.html">GraphQLClient</a></li><li><a href="RESTClient.html">RESTClient</a></li></ul><h3>Global</h3><ul><li><a href="global.html#buildAdvancedSearchWhere">buildAdvancedSearchWhere</a></li><li><a href="global.html#buildFacets">buildFacets</a></li><li><a href="global.html#buildFilters">buildFilters</a></li><li><a href="global.html#decodeAdvancedSearchQuery">decodeAdvancedSearchQuery</a></li><li><a href="global.html#deleteProcessingNotes">deleteProcessingNotes</a></li><li><a href="global.html#encodeAdvancedSearchQuery">encodeAdvancedSearchQuery</a></li><li><a href="global.html#filtersStore">filtersStore</a></li><li><a href="global.html#hackSearch">hackSearch</a></li><li><a href="global.html#hasValue">hasValue</a></li><li><a href="global.html#introspectionStore">introspectionStore</a></li><li><a href="global.html#isAllowedSize">isAllowedSize</a></li><li><a href="global.html#isBluesky">isBluesky</a></li><li><a href="global.html#isEmail">isEmail</a></li><li><a href="global.html#isEmailOrUrl">isEmailOrUrl</a></li><li><a href="global.html#isImage">isImage</a></li><li><a href="global.html#isLongEnough">isLongEnough</a></li><li><a href="global.html#isMastodon">isMastodon</a></li><li><a href="global.html#isOrcid">isOrcid</a></li><li><a href="global.html#isRequired">isRequired</a></li><li><a href="global.html#isUrl">isUrl</a></li><li><a href="global.html#ownKeys">ownKeys</a></li><li><a href="global.html#paramsAreExpired">paramsAreExpired</a></li><li><a href="global.html#parseParam">parseParam</a></li><li><a href="global.html#recordStore">recordStore</a></li><li><a href="global.html#recordTypes">recordTypes</a></li><li><a href="global.html#recordsStore">recordsStore</a></li><li><a href="global.html#removeItem">removeItem</a></li><li><a href="global.html#saveProcessingNotes">saveProcessingNotes</a></li><li><a href="global.html#states">states</a></li><li><a href="global.html#uniqueValues">uniqueValues</a></li></ul>
 </nav>
 
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Mon Dec 07 2026 14:10:56 GMT+0000 (Coordinated Universal Time)
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Tue Dec 08 2026 16:00:55 GMT+0000 (Coordinated Universal Time)
 </footer>
 
 <script> prettyPrint(); </script>

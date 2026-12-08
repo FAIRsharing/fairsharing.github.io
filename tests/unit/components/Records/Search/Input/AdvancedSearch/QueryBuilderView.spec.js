@@ -153,7 +153,7 @@ describe("QueryBuilderView.vue", () => {
       wrapper = createWrapper();
       const config = wrapper.vm.config;
 
-      expect(config.operators.length).toBe(2);
+      expect(config.operators.length).toBe(3);
       expect(config.operators[0].identifier).toBe("_and");
 
       expect(config.rules.length).toBe(53);
@@ -245,7 +245,7 @@ describe("QueryBuilderView.vue", () => {
       );
     });
 
-    it("query watcher: conditionally commits setEditAdvancedSearch if nested children exist", async () => {
+    it("editing a populated group updates only the draft", async () => {
       wrapper = createWrapper();
 
       const complexQuery = {
@@ -264,9 +264,9 @@ describe("QueryBuilderView.vue", () => {
         "advancedSearch/setAdvancedSearch",
         complexQuery,
       );
-      expect(mockCommit).toHaveBeenCalledWith(
+      expect(mockCommit).not.toHaveBeenCalledWith(
         "advancedSearch/setEditAdvancedSearch",
-        complexQuery,
+        expect.anything(),
       );
     });
   });
@@ -280,9 +280,7 @@ describe("QueryBuilderView.vue", () => {
         .slice(1)
         .map((option) => option.attributes("value")),
     ).toEqual(["_and", "_or"]);
-    expect(wrapper.text()).toContain(
-      "Select an Operator to apply across all groups",
-    );
+    expect(wrapper.text()).toContain("Combine filter groups");
     await select.setValue("_or");
     expect(wrapper.vm.query.operatorIdentifier).toBe("_or");
     expect(mockCommit).toHaveBeenCalledWith(
@@ -292,6 +290,29 @@ describe("QueryBuilderView.vue", () => {
     expect(
       wrapper.findComponent({ name: "GroupCtrlSlot" }).props("groupCtrl").group,
     ).toEqual(wrapper.vm.query);
+  });
+
+  it("applies NOT to a filter group while keeping the outer operator", async () => {
+    wrapper = createWrapper({ isDialog: true });
+    const [outerSelect, groupSelect] = wrapper.findAll("select.operatorSelect");
+
+    expect(outerSelect.find('option[value="_not"]').exists()).toBe(false);
+    expect(groupSelect.get('option[value="_not"]').text()).toBe("NOT");
+    expect(wrapper.text()).toContain("Combine filters in this group");
+
+    await groupSelect.setValue("_not");
+
+    expect(wrapper.vm.query).toEqual({
+      operatorIdentifier: "_and",
+      children: [{ operatorIdentifier: "_not", children: [] }],
+    });
+    expect(mockCommit).toHaveBeenCalledWith(
+      "advancedSearch/setAdvancedSearch",
+      wrapper.vm.query,
+    );
+    expect(wrapper.text()).toContain(
+      "Excludes records that match any filter in this group.",
+    );
   });
 
   it("filters empty edit groups and leaves the original query unchanged", () => {
@@ -319,6 +340,23 @@ describe("QueryBuilderView.vue", () => {
       query.children[2].children,
     );
     expect(query).toEqual(original);
+  });
+
+  it("restores a saved boolean false as the No radio selection", () => {
+    const rule = { identifier: "hasPublication", value: false };
+    wrapper = createWrapper(
+      {},
+      {
+        "advancedSearch/getEditDialogStatus": true,
+        "advancedSearch/getEditAdvancedSearch": {
+          operatorIdentifier: "_and",
+          children: [{ operatorIdentifier: "_not", children: [rule] }],
+        },
+      },
+    );
+
+    expect(wrapper.vm.query.children[0].children[0].value).toBe("false");
+    expect(rule.value).toBe(false);
   });
 
   it("handles an edit query with no children", () => {

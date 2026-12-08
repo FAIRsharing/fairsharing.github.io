@@ -57,31 +57,13 @@
           </div>
         </div>
         <v-card-title>
-          <!--It will print the advancedSearch text on the dialog box when the search text is entered in the search field on the home page and advancedSearch is click-->
-          <!--          <div v-if="!getEditDialogStatus">-->
-          <!--            <span class="text-h5">-->
-          <!--              {{ advancedSearchTerm }}-->
-          <!--            </span>-->
-          <!--          </div>-->
-
           <div class="d-flex full-width align-center">
             <TooltipComponent
               :tool-tip-text="toolTipText"
               text-colour="text-black"
             />
             <v-text-field
-              v-if="!getEditDialogStatus"
-              ref="inputRef"
-              class="text-h5 full-width"
-              clearable
-              hide-details
-              label="Add Search text"
-              variant="outlined"
-              @update:model-value="updateSearchText($event)"
-            />
-            <v-text-field
-              v-else
-              :model-value="updatedAdvancedSearchText"
+              :model-value="searchText"
               class="text-h5 full-width"
               clearable
               hide-details
@@ -92,6 +74,10 @@
           </div>
         </v-card-title>
         <v-card-text>
+          <p v-if="hasUnsupportedNesting" class="text-error">
+            Keep filters one level deep. Move filters out of nested groups to
+            continue.
+          </p>
           <QueryBuilderView :is-dialog="dialog" />
         </v-card-text>
         <v-card-actions
@@ -104,7 +90,7 @@
             :class="{
               'mb-3': $vuetify.display.smAndDown,
             }"
-            :disabled="isContinue"
+            :disabled="isContinue || submitting"
             :width="$vuetify.display.smAndDown ? '100%' : '250'"
             class="text-white order-md-2 bg-green"
             elevation="2"
@@ -129,12 +115,13 @@
 </template>
 
 <script>
-import { isBoolean, isObject } from "lodash-es";
+import { isNavigationFailure, NavigationFailureType } from "vue-router";
 import { mapActions, mapGetters } from "vuex";
 
 import TooltipComponent from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderComponents/UtilComponents/TooltipComponent.vue";
 import QueryBuilderView from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderView.vue";
-import { uniqueValues } from "@/utils/advancedSearchUtils";
+import { encodeAdvancedSearchQuery } from "@/utils/advancedSearchUrl";
+import { hasUnsupportedFilterNesting } from "@/utils/advancedSearchUtils";
 
 export default {
   name: "AdvancedSearchDialogBox",
@@ -149,10 +136,10 @@ export default {
   data: () => {
     return {
       dialog: false,
-      updatedAdvancedSearchText: "",
+      updatedAdvancedSearchText: null,
+      submitting: false,
       toolTipText:
         "Text will be searched against record fields such as name, abbreviation, description, tags, etc. Then, the results of that search will be filtered by the filters you have specified below.",
-      queryString: "",
     };
   },
   computed: {
@@ -162,189 +149,90 @@ export default {
       "getEditDialogStatus",
       "getAdvancedSearchDialogStatus",
     ]),
-    /**
-     * Enables the proceed button when all the selected fields are non-empty
-     * @returns {boolean}
-     */
+    hasUnsupportedNesting() {
+      return hasUnsupportedFilterNesting(this.getAdvancedSearch);
+    },
+    searchText() {
+      return (
+        this.updatedAdvancedSearchText ??
+        (this.getEditDialogStatus
+          ? this.getAdvancedSearchText
+          : (this.advancedSearchTerm ?? ""))
+      );
+    },
+    routeQuery() {
+      return encodeAdvancedSearchQuery(this.getAdvancedSearch, this.searchText);
+    },
     isContinue() {
-      let isDisabled = true;
-      let isTrue, allTrue;
-      let isTrueArr = [];
-      if (
-        this.getAdvancedSearch["children"] &&
-        this.getAdvancedSearch["children"].length
-      ) {
-        this.getAdvancedSearch["children"].forEach(({ children }) => {
-          if (children && children.length) {
-            isTrue = children.every(
-              ({ value }) => value.length || isBoolean(value),
-            );
-            isTrueArr.push(isTrue);
-          }
-        });
-      }
-      //Check if all values in the array is true
-      if (isTrueArr && isTrueArr.length)
-        allTrue = isTrueArr.every((item) => item);
-      if (allTrue) isDisabled = !allTrue;
-      return isDisabled;
+      return !this.routeQuery;
+    },
+    isBareAdvancedSearch() {
+      return (
+        this.$route.path.toLowerCase() === "/advancedsearch" &&
+        !Object.keys(this.$route.query ?? {}).length
+      );
     },
   },
   watch: {
     getEditDialogStatus(newValue) {
       this.dialog = newValue;
-      this.updatedAdvancedSearchText = this.getAdvancedSearchText;
+      this.updatedAdvancedSearchText = null;
     },
     getAdvancedSearchDialogStatus(newValue) {
       this.dialog = newValue;
-      //Reset searchText field
-      if (
-        newValue &&
-        this.$refs.inputRef !== undefined &&
-        this.$refs.inputRef !== null
-      ) {
-        this.$refs.inputRef.reset();
-      }
+      this.updatedAdvancedSearchText = null;
+    },
+    isBareAdvancedSearch(isBare) {
+      if (isBare) this.openDialog();
     },
   },
   mounted() {
-    //When the user is redirected to advancedsearch url directly
-    //it will open the dialog box
-    if (this.$route.fullPath.toLowerCase() === "/advancedsearch") {
-      this.$store.commit("advancedSearch/setAdvancedSearchDialogStatus", true);
-    }
+    if (this.isBareAdvancedSearch) this.openDialog();
   },
   methods: {
-    ...mapActions("advancedSearch", ["fetchAdvancedSearchResults"]),
+    openDialog() {
+      this.$store.commit("advancedSearch/setAdvancedSearchDialogStatus", true);
+    },
 
-    closeDialog() {
+    ...mapActions("advancedSearch", ["loadAdvancedSearchQuery"]),
+
+    dismissDialog() {
       this.$store.commit("advancedSearch/setEditDialogStatus", false);
       this.$store.commit("advancedSearch/setAdvancedSearchDialogStatus", false);
-      // Redirecting to home page after closing
-      if (this.$route.fullPath.toLowerCase() === "/advancedsearch") {
-        this.$router.push("/");
-      }
-
       this.dialog = false;
     },
 
-    isAdvancedSearchTerm(queryString) {
-      const queryValues = {
-        q: this.getAdvancedSearchText,
-        operator: this.getAdvancedSearch["operatorIdentifier"],
-        fields: queryString,
-      };
-      return queryValues;
+    closeDialog() {
+      this.dismissDialog();
+      if (this.isBareAdvancedSearch) this.$router.push("/");
     },
 
-    noAdvancedSearchTerm(queryString) {
-      const queryValues = {
-        operator: this.getAdvancedSearch["operatorIdentifier"],
-        fields: queryString,
-      };
-      return queryValues;
-    },
-    /**
-     * Method called on the click of the proceed button
-     * in dialog box
-     */
-    goToAdvancedSearch() {
-      if (this.updatedAdvancedSearchText) {
-        this.fetchAdvancedSearchResults(this.updatedAdvancedSearchText);
-      }
-      else {
-        this.fetchAdvancedSearchResults(this.advancedSearchTerm);
-      }
+    async goToAdvancedSearch() {
+      const query = this.routeQuery;
+      if (!query || this.submitting) return;
 
-      //Clear search text field flag
-      this.$emit("clearSearchField", true);
-
-      this.advancedSearchQueryString();
-      this.advancedSearchNavigation(this.queryString);
-      this.closeDialog();
-    },
-
-    /**
-     * Add advancedSearch selection to query params in
-     * and create URL by inserting array of objects into string
-     */
-    advancedSearchQueryString() {
-      if (
-        this.getAdvancedSearch["children"] &&
-        this.getAdvancedSearch["children"].length
-      ) {
-        this.getAdvancedSearch["children"].forEach((item) => {
-          this.queryString = "";
-          this.queryString += "(operator=";
-          this.queryString += item["operatorIdentifier"];
-          const mergedValues = uniqueValues(item["children"]);
-          mergedValues.forEach((params) => {
-            this.queryString += "&";
-            this.queryString += params["identifier"];
-            this.queryString += "=";
-            if (Array.isArray(params["value"])) {
-              let valuesArr = [];
-              params["value"].forEach((item) => {
-                if (isObject(item)) {
-                  valuesArr.push(item.value);
-                }
-                else {
-                  valuesArr.push(item);
-                }
-              });
-
-              this.queryString += valuesArr.join("+");
-            }
-            else if (params["value"]) {
-              this.queryString += params["value"];
-            }
-          });
-          this.queryString += ")";
+      this.submitting = true;
+      try {
+        const failure = await this.$router.push({
+          name: "AdvancedSearchResult",
+          query,
         });
+        if (isNavigationFailure(failure, NavigationFailureType.duplicated)) {
+          // Vue Router does not notify the results view for the same URL.
+          this.loadAdvancedSearchQuery(query);
+        } else if (failure) {
+          return;
+        }
+
+        this.$emit("clearSearchField", true);
+        this.dismissDialog();
+      } finally {
+        this.submitting = false;
       }
     },
 
-    /**
-     * Navigation method called on the click of the proceed button
-     * and on the advancedSearch page
-     */
-    advancedSearchNavigation(queryString) {
-      //When not on advancedSearch page
-      if (this.$route.path !== "/advancedsearch") {
-        if (this.getAdvancedSearchText) {
-          this.$router.push({
-            name: "AdvancedSearchResult",
-            query: this.isAdvancedSearchTerm(queryString),
-          });
-        }
-        else {
-          this.$router.push({
-            name: "AdvancedSearchResult",
-            query: this.noAdvancedSearchTerm(queryString),
-          });
-        }
-      }
-      //When on advancedSearch page
-      else {
-        if (this.getAdvancedSearchText) {
-          this.$router.push({
-            query: this.isAdvancedSearchTerm(queryString),
-          });
-        }
-        else {
-          this.$router.push({
-            query: this.noAdvancedSearchTerm(queryString),
-          });
-        }
-      }
-    },
-
-    /**
-     * Method to fetch/update the searchTerm
-     * @param {String} -- item
-     */
-    updateSearchText(item) {
-      this.updatedAdvancedSearchText = item;
+    updateSearchText(value) {
+      this.updatedAdvancedSearchText = value ?? "";
     },
   },
 };

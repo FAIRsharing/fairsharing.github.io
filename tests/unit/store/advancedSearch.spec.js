@@ -7,7 +7,7 @@ import AdvancedSearchData from "../../fixtures/getAdvancedSearch.json";
 
 describe("AdvancedSearch store methods", () => {
   const { actions, mutations, getters } = AdvancedSearchStore;
-  const returnedVal = AdvancedSearchData;
+  const returnedVal = AdvancedSearchData.data;
   let state = {
     advancedSearch: {},
     editAdvancedSearch: {},
@@ -32,25 +32,121 @@ describe("AdvancedSearch store methods", () => {
     stub.restore();
   });
 
-  it("can check fetchAdvancedSearchResults actions", () => {
+  it("sends every filter group, negation, and false to GraphQL without editing the builder rules", async () => {
+    const search = {
+      operatorIdentifier: "_and",
+      children: [
+        {
+          operatorIdentifier: "_or",
+          children: [
+            { identifier: "status", value: ["Ready"] },
+            { identifier: "status", value: ["In_Development", "ready"] },
+          ],
+        },
+        {
+          operatorIdentifier: "_or",
+          children: [
+            { identifier: "databasetype", value: ["Repository"] },
+            {
+              identifier: "standardtype",
+              value: [{ title: "Both", value: "Knowledgebase_and_repository" }],
+            },
+          ],
+        },
+        {
+          operatorIdentifier: "_not",
+          children: [{ identifier: "subjects", value: ["Life Science"] }],
+        },
+        {
+          operatorIdentifier: "_and",
+          children: [{ identifier: "hasPublication", value: false }],
+        },
+      ],
+    };
+    const original = structuredClone(search);
+    const searchText = 'R&D + (open) "science"';
     const commit = vi.fn();
-    actions.fetchAdvancedSearchResults({ commit }, "searchTerm");
-    expect(commit).toHaveBeenCalledTimes(3);
+
+    await actions.fetchAdvancedSearchResults(
+      { commit, state: { advancedSearch: search } },
+      searchText,
+    );
+
+    expect(commit).toHaveBeenCalledWith("setAdvancedSearchQuery", {
+      operator: "_and",
+      fields: [
+        { operator: "_or", status: ["ready", "in_development"] },
+        {
+          operator: "_or",
+          type: ["repository", "knowledgebase_and_repository"],
+        },
+        { operator: "_not", subjects: ["life science"] },
+        { operator: "_and", hasPublication: false },
+      ],
+    });
+    const request = stub.lastCall.args[0];
+    expect(request.queryArguments).toEqual({
+      q: searchText,
+      where: commit.mock.calls.find(
+        ([name]) => name === "setAdvancedSearchQuery",
+      )[1],
+    });
+    const graphql = new GraphClient().buildQuery(request);
+    expect(graphql).toContain(`q: ${JSON.stringify(searchText)}`);
+    expect(graphql).toContain(
+      'fields: [{operator: "_or", status: ["ready", "in_development"]}, ' +
+        '{operator: "_or", type: ["repository", "knowledgebase_and_repository"]}, ' +
+        '{operator: "_not", subjects: ["life science"]}, ' +
+        '{operator: "_and", hasPublication: false}]',
+    );
+    expect(search).toEqual(original);
+    expect(commit).toHaveBeenCalledWith(
+      "setAdvancedSearchResponse",
+      returnedVal.advancedSearch,
+    );
+    expect(commit).toHaveBeenLastCalledWith("setLoadingStatus", false);
   });
 
-  it("can check fetchAdvancedSearchResults actions without advanceSearchTerm", () => {
+  it("rejects unsupported nested groups without sending a partial search", async () => {
     const commit = vi.fn();
-    actions.fetchAdvancedSearchResults({ commit });
-    expect(commit).toHaveBeenCalledTimes(3);
-  });
+    stub.resetHistory();
+    const advancedSearch = {
+      operatorIdentifier: "_and",
+      children: [
+        {
+          operatorIdentifier: "_and",
+          children: [
+            { identifier: "registry", value: ["Database"] },
+            {
+              operatorIdentifier: "_not",
+              children: [{ identifier: "subjects", value: ["Life Science"] }],
+            },
+          ],
+        },
+      ],
+    };
 
-  it("can check fetchAdvancedSearchResults actions with Error response", async () => {
-    const commit = vi.fn();
-    stub.returns({
-      error: "error",
+    await actions.fetchAdvancedSearchResults({
+      commit,
+      state: { advancedSearch },
     });
 
-    await actions.fetchAdvancedSearchResults({ commit });
+    expect(stub.notCalled).toBe(true);
+    expect(commit).toHaveBeenCalledWith("setError", true);
+    expect(commit).toHaveBeenLastCalledWith("setLoadingStatus", false);
+  });
+
+  it("omits empty search text and reports an API error", async () => {
+    const commit = vi.fn();
+    stub.returns({ error: "error" });
+
+    await actions.fetchAdvancedSearchResults({
+      commit,
+      state: { advancedSearch: { operatorIdentifier: "_and", children: [] } },
+    });
+
+    expect(stub.lastCall.args[0].queryArguments).not.toHaveProperty("q");
+    expect(commit).toHaveBeenCalledWith("setAdvancedSearchText", "");
     expect(commit).toHaveBeenCalledWith("setError", true);
   });
 

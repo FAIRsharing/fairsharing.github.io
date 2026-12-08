@@ -3202,6 +3202,7 @@ const _sfc_main$1 = /* @__PURE__ */ defineComponent({
       return "border-left: 0";
     });
     const groupOperatorSlotProps = computed(() => ({
+      depth: props2.depth,
       currentOperator: selectedOperator.value,
       operators: operators.value,
       updateCurrentOperator: (newOperator) => {

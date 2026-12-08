@@ -4,28 +4,35 @@
 
     <template #groupOperator="props">
       <div class="query-builder-group__group-selection">
-        <div class="tooltip">
-          <v-icon class="mr-1 text-white tooltipIcon" size="small">
-            fas fa-question-circle
-          </v-icon>
-          <span class="tooltiptext" />
-        </div>
-        <span class="query-builder-group__group-operator">
-          Select an Operator to apply across all groups
-        </span>
-        <select
-          :value="props.currentOperator"
-          class="operatorSelect"
-          @input="props.updateCurrentOperator($event.target.value)"
-        >
-          <option disabled value="">Select an operator</option>
-          <option
-            v-for="operator in props.operators"
-            :key="operator.identifier"
-            :value="operator.identifier"
-            v-text="operator.name"
-          />
-        </select>
+        <label>
+          <span class="query-builder-group__group-operator">
+            {{
+              props.depth === 0
+                ? "Combine filter groups"
+                : "Combine filters in this group"
+            }}
+          </span>
+          <select
+            :value="props.currentOperator"
+            class="operatorSelect"
+            @input="props.updateCurrentOperator($event.target.value)"
+          >
+            <option disabled value="">Select an operator</option>
+            <template
+              v-for="operator in props.operators"
+              :key="operator.identifier"
+            >
+              <option
+                v-if="props.depth > 0 || operator.identifier !== '_not'"
+                :value="operator.identifier"
+                v-text="operator.name"
+              />
+            </template>
+          </select>
+        </label>
+        <p v-if="props.currentOperator === '_not'" class="mt-2 mb-0">
+          Excludes records that match any filter in this group.
+        </p>
       </div>
     </template>
     <template #groupControl="props">
@@ -128,6 +135,10 @@ export default {
           {
             name: "OR",
             identifier: "_or",
+          },
+          {
+            name: "NOT",
+            identifier: "_not",
           },
         ],
         rules: [
@@ -471,7 +482,11 @@ export default {
           if (item["children"] && item["children"].length) {
             let fieldsObj = {
               operatorIdentifier: item["operatorIdentifier"],
-              children: uniqueValues(item["children"]),
+              children: uniqueValues(item["children"]).map((rule) =>
+                typeof rule.value === "boolean"
+                  ? { ...rule, value: String(rule.value) }
+                  : rule,
+              ),
             };
             searchValues["children"].push(fieldsObj);
           }
@@ -483,19 +498,10 @@ export default {
 
   watch: {
     query(newValue) {
-      newValue = JSON.parse(JSON.stringify(newValue));
-      this.$store.commit("advancedSearch/setAdvancedSearch", newValue);
-      //Updating edit advanced search only if newValue has some data
-      if (newValue["children"] && newValue["children"].length) {
-        newValue["children"].forEach((item) => {
-          if (item["children"] && item["children"].length) {
-            this.$store.commit(
-              "advancedSearch/setEditAdvancedSearch",
-              newValue,
-            );
-          }
-        });
-      }
+      this.$store.commit(
+        "advancedSearch/setAdvancedSearch",
+        JSON.parse(JSON.stringify(newValue)),
+      );
     },
 
     /**

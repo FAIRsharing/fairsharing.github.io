@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, shallowMount } from "@vue/test-utils";
 import { createStore } from "vuex";
+import { createMemoryHistory, createRouter } from "vue-router";
+import {
+  decodeAdvancedSearchQuery,
+  encodeAdvancedSearchQuery,
+} from "@/utils/advancedSearchUrl.js";
+import { buildAdvancedSearchWhere } from "@/utils/advancedSearchUtils.js";
 
 import SaveSearchStepper from "@/components/Records/Search/SaveSearch/SaveSearchStepper.vue";
 
@@ -31,6 +37,41 @@ vi.mock("@/utils/rules.js", () => ({
   isRequired: vi.fn(() => true),
 }));
 
+const search = {
+  operatorIdentifier: "_and",
+  children: [
+    {
+      operatorIdentifier: "_and",
+      children: [{ identifier: "registry", value: ["Database"] }],
+    },
+    {
+      operatorIdentifier: "_not",
+      children: [{ identifier: "subjects", value: ["Life Science"] }],
+    },
+  ],
+};
+const searchText = "R&D + data";
+const completedSearch = {
+  urlQuery: encodeAdvancedSearchQuery(search, searchText),
+  params: {
+    operator: "_and",
+    fields: [
+      { operator: "_and", registry: ["database"] },
+      { operator: "_not", subjects: ["life science"] },
+    ],
+  },
+};
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [
+    {
+      name: "AdvancedSearchResult",
+      path: "/advancedsearch",
+      component: { template: "<div />" },
+    },
+  ],
+});
+
 describe("SaveSearchStepper.vue", () => {
   const wrappers = [];
   let actions;
@@ -55,7 +96,7 @@ describe("SaveSearchStepper.vue", () => {
     };
 
     advancedSearchGetters = {
-      getAdvancedSearchQuery: () => ({ query: "test" }),
+      getCompletedAdvancedSearch: () => completedSearch,
     };
 
     store = createStore({
@@ -97,7 +138,8 @@ describe("SaveSearchStepper.vue", () => {
       global: {
         plugins: [store],
         mocks: {
-          $route: { fullPath: "/advanced-search" },
+          $router: router,
+          $route: { fullPath: "/advancedsearch?q=unsaved" },
           $vuetify: { display: { smAndDown: false } },
         },
         stubs: {
@@ -186,14 +228,22 @@ describe("SaveSearchStepper.vue", () => {
         expect.objectContaining({
           name: "My Search",
           comments: "Test Comment",
-          url: expect.stringContaining("/advanced-search"),
+          url: expect.stringContaining("/advancedsearch?"),
           fairsharing_record_ids: [202],
           organisation_ids: [101],
           user_ids: [303], // Uses selected users if available
-          params: { query: "test" },
+          params: completedSearch.params,
         }),
         "fake-token",
       );
+
+      const saved = mockSaveSearchAPI.mock.calls[0][0];
+      const url = new URL(saved.url);
+      const reopened = decodeAdvancedSearchQuery(
+        router.resolve(url.pathname + url.search).query,
+      );
+      expect(reopened).toEqual({ search, searchText });
+      expect(buildAdvancedSearchWhere(reopened.search)).toEqual(saved.params);
 
       // Verify the commits hit the local active store spy
       expect(store.commit).toHaveBeenCalledWith(

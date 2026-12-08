@@ -43,7 +43,7 @@
       >
         Download Results
       &lt;/v-btn>
-      &lt;SaveSearchButton />
+      &lt;SaveSearchButton v-if="getCompletedAdvancedSearch" />
     &lt;/div>
     &lt;p class="text-body-2 mb-0 mt-4">
       &lt;v-icon class="mr-1" size="small"> fas fa-info-circle&lt;/v-icon>
@@ -194,8 +194,13 @@ export default {
       "getAdvancedSearchResponse",
       "getLoadingStatus",
       "getErrorStatus",
-      "getAdvancedSearchQuery",
+      "getCompletedAdvancedSearch",
     ]),
+    searchRouteKey() {
+      if (this.$route.name !== "AdvancedSearchResult") return null;
+      const { q, operator, fields } = this.$route.query;
+      return JSON.stringify({ q, operator, fields });
+    },
     // When there is no data in the table, hide pagination
     noPagination() {
       return (
@@ -205,99 +210,35 @@ export default {
     },
     sortData() {
       switch (this.sortBy) {
-      case "Name":
-        return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
-      case "Registry":
-        return [{ key: "registry", order: this.sortDesc ? "desc" : "asc" }];
-      case "Type":
-        return [{ key: "type", order: this.sortDesc ? "desc" : "asc" }];
-      case "Status":
-        return [{ key: "status", order: this.sortDesc ? "desc" : "asc" }];
-      case "Description":
-        return [
-          { key: "description", order: this.sortDesc ? "desc" : "asc" },
-        ];
-      default:
-        return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
+        case "Name":
+          return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
+        case "Registry":
+          return [{ key: "registry", order: this.sortDesc ? "desc" : "asc" }];
+        case "Type":
+          return [{ key: "type", order: this.sortDesc ? "desc" : "asc" }];
+        case "Status":
+          return [{ key: "status", order: this.sortDesc ? "desc" : "asc" }];
+        case "Description":
+          return [
+            { key: "description", order: this.sortDesc ? "desc" : "asc" },
+          ];
+        default:
+          return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
       }
     },
+  },
+  watch: {
+    searchRouteKey: "loadRouteSearch",
   },
   mounted() {
-    this.fetchQueryParams();
+    this.loadRouteSearch(this.searchRouteKey);
   },
   methods: {
-    ...mapActions("advancedSearch", ["fetchAdvancedSearchResults"]),
-    /**
-     * Fetch query from URL and display advancedSearch Result
-     */
-    fetchQueryParams() {
-      if (
-        Array.isArray(this.getAdvancedSearchResponse) &amp;&amp;
-        !this.getAdvancedSearchResponse.length &amp;&amp;
-        Array.isArray(this.getAdvancedSearchQuery["fields"]) &amp;&amp;
-        !this.getAdvancedSearchQuery["fields"].length
-      ) {
-        // Checking if advancedsearch has query parameters
-        if (Object.keys(this.$route.query).length) {
-          const routeQuery = this.$route.query;
-          //Query format is same as setAdvancedSearch mutation
-          let searchQuery = {
-            operatorIdentifier: "",
-            children: [],
-          };
-
-          searchQuery["operatorIdentifier"] = routeQuery["operator"];
-
-          //Destructuring the fields string into valid setAdvancedSearch format to execute the query
-          const searchFieldsArr = routeQuery["fields"]
-            .split(/^\((.*)\)$/) //removes only first and last parenthesis
-            .filter((item) => item); //Filter is used to remove empty string
-          searchFieldsArr.forEach((item) => {
-            const itemArr = item.split("&amp;");
-            let searchObj = {
-              operatorIdentifier: "",
-              children: [],
-            };
-            itemArr.forEach((subItem) => {
-              const paramValues = subItem.split("=");
-              if (paramValues[0] === "operator") {
-                searchObj["operatorIdentifier"] = paramValues[1];
-              }
-              else {
-                let advancedSearchParams = {
-                  identifier: "",
-                  value: [] || Boolean,
-                };
-                advancedSearchParams["identifier"] = paramValues[0];
-                // For boolean/string values
-                if (paramValues[1] === "true" || paramValues[1] === "false") {
-                  advancedSearchParams["value"] = paramValues[1];
-                }
-                else {
-                  advancedSearchParams["value"] = paramValues[1].split("+");
-                }
-                searchObj["children"].push(advancedSearchParams);
-              }
-            });
-
-            searchQuery["children"].push(searchObj);
-          });
-
-          //Committing the URL query param to setAdvancedSearch mutation in appropriate format to execute the advancedSearchQuery
-          this.$store.commit("advancedSearch/setAdvancedSearch", searchQuery);
-
-          //Committing the URL query param to setEditAdvancedSearch mutation in appropriate format to execute the edit advanced search
-          this.$store.commit(
-            "advancedSearch/setEditAdvancedSearch",
-            searchQuery,
-          );
-
-          //Calling the fetch method to get the result
-          if (routeQuery["q"]) this.fetchAdvancedSearchResults(routeQuery["q"]);
-          else this.fetchAdvancedSearchResults(routeQuery["q"]);
-        }
-      }
+    ...mapActions("advancedSearch", ["loadAdvancedSearchQuery"]),
+    loadRouteSearch(key) {
+      if (key !== null) this.loadAdvancedSearchQuery(JSON.parse(key));
     },
+
     /**
      * Download Results on click of download result button
      */
@@ -351,13 +292,13 @@ export default {
 </div>
 
 <nav>
-    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-Home.html">Home</a></li><li><a href="module-Login.html">Login</a></li><li><a href="module-NewRecord.html">NewRecord</a></li><li><a href="module-Pagination.html">Pagination</a></li><li><a href="module-Signup.html">Signup</a></li><li><a href="module-User.html">User</a></li></ul><h3>Namespaces</h3><ul><li><a href="Static.html">Static</a></li></ul><h3>Classes</h3><ul><li><a href="ExternalRESTClients.html">ExternalRESTClients</a></li><li><a href="GraphQLClient.html">GraphQLClient</a></li><li><a href="RESTClient.html">RESTClient</a></li></ul><h3>Global</h3><ul><li><a href="global.html#buildFacets">buildFacets</a></li><li><a href="global.html#buildFilters">buildFilters</a></li><li><a href="global.html#deleteProcessingNotes">deleteProcessingNotes</a></li><li><a href="global.html#filtersStore">filtersStore</a></li><li><a href="global.html#hackSearch">hackSearch</a></li><li><a href="global.html#hasValue">hasValue</a></li><li><a href="global.html#introspectionStore">introspectionStore</a></li><li><a href="global.html#isAllowedSize">isAllowedSize</a></li><li><a href="global.html#isBluesky">isBluesky</a></li><li><a href="global.html#isEmail">isEmail</a></li><li><a href="global.html#isEmailOrUrl">isEmailOrUrl</a></li><li><a href="global.html#isImage">isImage</a></li><li><a href="global.html#isLongEnough">isLongEnough</a></li><li><a href="global.html#isMastodon">isMastodon</a></li><li><a href="global.html#isOrcid">isOrcid</a></li><li><a href="global.html#isRequired">isRequired</a></li><li><a href="global.html#isUrl">isUrl</a></li><li><a href="global.html#ownKeys">ownKeys</a></li><li><a href="global.html#paramsAreExpired">paramsAreExpired</a></li><li><a href="global.html#parseParam">parseParam</a></li><li><a href="global.html#recordStore">recordStore</a></li><li><a href="global.html#recordTypes">recordTypes</a></li><li><a href="global.html#recordsStore">recordsStore</a></li><li><a href="global.html#removeItem">removeItem</a></li><li><a href="global.html#saveProcessingNotes">saveProcessingNotes</a></li><li><a href="global.html#states">states</a></li><li><a href="global.html#uniqueValues">uniqueValues</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-Home.html">Home</a></li><li><a href="module-Login.html">Login</a></li><li><a href="module-NewRecord.html">NewRecord</a></li><li><a href="module-Pagination.html">Pagination</a></li><li><a href="module-Signup.html">Signup</a></li><li><a href="module-User.html">User</a></li></ul><h3>Namespaces</h3><ul><li><a href="Static.html">Static</a></li></ul><h3>Classes</h3><ul><li><a href="ExternalRESTClients.html">ExternalRESTClients</a></li><li><a href="GraphQLClient.html">GraphQLClient</a></li><li><a href="RESTClient.html">RESTClient</a></li></ul><h3>Global</h3><ul><li><a href="global.html#buildAdvancedSearchWhere">buildAdvancedSearchWhere</a></li><li><a href="global.html#buildFacets">buildFacets</a></li><li><a href="global.html#buildFilters">buildFilters</a></li><li><a href="global.html#decodeAdvancedSearchQuery">decodeAdvancedSearchQuery</a></li><li><a href="global.html#deleteProcessingNotes">deleteProcessingNotes</a></li><li><a href="global.html#encodeAdvancedSearchQuery">encodeAdvancedSearchQuery</a></li><li><a href="global.html#filtersStore">filtersStore</a></li><li><a href="global.html#hackSearch">hackSearch</a></li><li><a href="global.html#hasValue">hasValue</a></li><li><a href="global.html#introspectionStore">introspectionStore</a></li><li><a href="global.html#isAllowedSize">isAllowedSize</a></li><li><a href="global.html#isBluesky">isBluesky</a></li><li><a href="global.html#isEmail">isEmail</a></li><li><a href="global.html#isEmailOrUrl">isEmailOrUrl</a></li><li><a href="global.html#isImage">isImage</a></li><li><a href="global.html#isLongEnough">isLongEnough</a></li><li><a href="global.html#isMastodon">isMastodon</a></li><li><a href="global.html#isOrcid">isOrcid</a></li><li><a href="global.html#isRequired">isRequired</a></li><li><a href="global.html#isUrl">isUrl</a></li><li><a href="global.html#ownKeys">ownKeys</a></li><li><a href="global.html#paramsAreExpired">paramsAreExpired</a></li><li><a href="global.html#parseParam">parseParam</a></li><li><a href="global.html#recordStore">recordStore</a></li><li><a href="global.html#recordTypes">recordTypes</a></li><li><a href="global.html#recordsStore">recordsStore</a></li><li><a href="global.html#removeItem">removeItem</a></li><li><a href="global.html#saveProcessingNotes">saveProcessingNotes</a></li><li><a href="global.html#states">states</a></li><li><a href="global.html#uniqueValues">uniqueValues</a></li></ul>
 </nav>
 
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Mon Dec 07 2026 14:10:56 GMT+0000 (Coordinated Universal Time)
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Tue Dec 08 2026 16:00:55 GMT+0000 (Coordinated Universal Time)
 </footer>
 
 <script> prettyPrint(); </script>

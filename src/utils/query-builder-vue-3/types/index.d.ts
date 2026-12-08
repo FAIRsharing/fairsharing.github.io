@@ -32,6 +32,7 @@ export interface QueryBuilderConfig {
 }
 
 export interface GroupOperatorSlotProps {
+  depth: number,
   currentOperator: string,
   operators: OperatorDefinition[],
   updateCurrentOperator: (newOperator: string) => void,

@@ -169,7 +169,7 @@ export default {
       "getCompletedAdvancedSearch",
     ]),
     searchRouteKey() {
-      if (this.$route.path.toLowerCase() !== "/advancedsearch") return null;
+      if (this.$route.name !== "AdvancedSearchResult") return null;
       const { q, operator, fields } = this.$route.query;
       return JSON.stringify({ q, operator, fields });
     },

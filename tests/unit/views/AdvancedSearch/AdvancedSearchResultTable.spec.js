@@ -63,12 +63,13 @@ describe("AdvancedSearchResultTable.vue", () => {
     getters = {},
     routeQuery = {},
     executeSearch = false,
+    path = "/advancedsearch",
   ) => {
     store = createVuexStore(getters, executeSearch);
     vi.spyOn(store, "commit");
 
     vuetify = createVuetify();
-    route = reactive({ path: "/advancedsearch", query: routeQuery });
+    route = reactive({ name: "AdvancedSearchResult", path, query: routeQuery });
 
     const mountedWrapper = shallowMount(AdvancedSearchResultTable, {
       global: {
@@ -447,7 +448,7 @@ describe("AdvancedSearchResultTable.vue", () => {
     expect(execute).toHaveBeenCalledTimes(3);
   });
 
-  it("reopens the completed search URL in a fresh store and sends identical filters", async () => {
+  it("reopens a completed search URL with a trailing slash and sends identical filters", async () => {
     const execute = vi
       .spyOn(GraphClient.prototype, "executeQuery")
       .mockResolvedValue({ advancedSearch: [] });
@@ -501,7 +502,7 @@ describe("AdvancedSearchResultTable.vue", () => {
     wrapper.unmount();
 
     const savedUrl = stringifyQuery(saved.urlQuery);
-    wrapper = mountComponent({}, parseQuery(savedUrl), true);
+    wrapper = mountComponent({}, parseQuery(savedUrl), true, "/advancedsearch/");
     await flushPromises();
 
     expect(store).not.toBe(originalStore);

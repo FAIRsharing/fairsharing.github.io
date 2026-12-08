@@ -1,7 +1,12 @@
-import { shallowMount } from "@vue/test-utils";
+import { flushPromises, shallowMount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createVuetify } from "vuetify";
+import { reactive } from "vue";
 import { createStore } from "vuex";
+import { parseQuery, stringifyQuery } from "vue-router";
+import GraphClient from "@/lib/GraphClient/GraphClient.js";
+import advancedSearch from "@/store/AdvancedSearchComponents/advancedSearch.js";
+import { encodeAdvancedSearchQuery } from "@/utils/advancedSearchUrl.js";
 import {
   VDataIteratorStub,
   VBtnToggleStub,
@@ -28,46 +33,48 @@ describe("AdvancedSearchResultTable.vue", () => {
   let wrapper;
   let store;
   let vuetify;
-  let mockFetchAction;
+  let mockLoadAction;
   let wrappers;
 
-  const mockRoute = { query: {} };
+  let route;
 
-  const createVuexStore = (getterOverrides = {}) => {
-    mockFetchAction = vi.fn();
+  const createVuexStore = (getterOverrides = {}, executeSearch = false) => {
+    mockLoadAction = vi.fn();
     return createStore({
       modules: {
-        advancedSearch: {
-          namespaced: true,
-          getters: {
-            getAdvancedSearchResponse: () => getterOverrides.response || [],
-            getLoadingStatus: () => getterOverrides.loading || false,
-            getErrorStatus: () => getterOverrides.error || false,
-            getAdvancedSearchQuery: () =>
-              getterOverrides.query || { fields: [] },
-          },
-          actions: { fetchAdvancedSearchResults: mockFetchAction },
-          mutations: {
-            setEditAdvancedSearch: vi.fn(),
-            setAdvancedSearch: vi.fn(),
-          },
-        },
+        advancedSearch: executeSearch
+          ? { ...advancedSearch, state: structuredClone(advancedSearch.state) }
+          : {
+              namespaced: true,
+              getters: {
+                getAdvancedSearchResponse: () => getterOverrides.response || [],
+                getLoadingStatus: () => getterOverrides.loading || false,
+                getErrorStatus: () => getterOverrides.error || false,
+                getCompletedAdvancedSearch: () =>
+                  getterOverrides.response?.length ? {} : null,
+              },
+              actions: { loadAdvancedSearchQuery: mockLoadAction },
+            },
       },
     });
   };
 
-  const mountComponent = (getters = {}, routeQuery = {}) => {
-    store = createVuexStore(getters);
+  const mountComponent = (
+    getters = {},
+    routeQuery = {},
+    executeSearch = false,
+  ) => {
+    store = createVuexStore(getters, executeSearch);
     vi.spyOn(store, "commit");
 
     vuetify = createVuetify();
-    mockRoute.query = routeQuery;
+    route = reactive({ path: "/advancedsearch", query: routeQuery });
 
     const mountedWrapper = shallowMount(AdvancedSearchResultTable, {
       global: {
         plugins: [store, vuetify],
         mocks: {
-          $route: mockRoute,
+          $route: route,
         },
         stubs: {
           ErrorPage: true,
@@ -221,42 +228,29 @@ describe("AdvancedSearchResultTable.vue", () => {
     expect(wrapper.vm.recordPublicationsLength({})).toBe(0);
   });
 
-  it("parses URL query parameters and dispatches store actions on mount", () => {
-    const testRouteQuery = {
-      operator: "AND",
-      fields: "(operator=OR&registry=true+false)",
+  it("loads the filters from an existing URL on arrival", async () => {
+    const execute = vi
+      .spyOn(GraphClient.prototype, "executeQuery")
+      .mockResolvedValue({ advancedSearch: [] });
+    mountComponent(
+      {},
+      {
+        operator: "AND",
+        fields: "(operator=OR&registry=database+standard)",
+        q: "searchterm",
+      },
+      true,
+    );
+    await flushPromises();
+
+    expect(execute).toHaveBeenCalledOnce();
+    expect(execute.mock.calls[0][0].queryArguments).toEqual({
       q: "searchterm",
-    };
-
-    wrapper = mountComponent(
-      { response: [], query: { fields: [] } },
-      testRouteQuery,
-    );
-
-    expect(store.commit).toHaveBeenCalledWith(
-      "advancedSearch/setAdvancedSearch",
-      expect.any(Object),
-    );
-    expect(store.commit).toHaveBeenCalledWith(
-      "advancedSearch/setEditAdvancedSearch",
-      expect.any(Object),
-    );
-
-    const committedPayload = store.commit.mock.calls[0][1];
-    expect(committedPayload.operatorIdentifier).toBe("AND");
-    expect(committedPayload.children[0].operatorIdentifier).toBe("OR");
-    expect(committedPayload.children[0].children[0].identifier).toBe(
-      "registry",
-    );
-    expect(committedPayload.children[0].children[0].value).toEqual([
-      "true",
-      "false",
-    ]);
-
-    expect(mockFetchAction).toHaveBeenCalledWith(
-      expect.any(Object),
-      "searchterm",
-    );
+      where: {
+        operator: "_and",
+        fields: [{ operator: "_or", registry: ["database", "standard"] }],
+      },
+    });
   });
 
   it("renders record cards, descriptions and links alongside save and download controls", () => {
@@ -316,7 +310,10 @@ describe("AdvancedSearchResultTable.vue", () => {
     wrapper = mountComponent();
     expect(wrapper.text()).toContain("No results found.");
     expect(wrapper.findAllComponents(VDataTableFooterStub)).toHaveLength(0);
-    expect(mockFetchAction).not.toHaveBeenCalled();
+    expect(mockLoadAction).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      {},
+    );
     expect(store.commit).not.toHaveBeenCalled();
   });
 
@@ -360,57 +357,192 @@ describe("AdvancedSearchResultTable.vue", () => {
     expect(window.location.href).toBe("blob:mock-url");
   });
 
-  it.each(["term", undefined])(
-    "parses boolean and list fields and fetches results with q=%s",
-    (q) => {
-      wrapper = mountComponent(
-        {},
-        {
-          operator: "OR",
-          fields:
-            "(operator=AND&isRecommended=true&isFairAssist=false&registry=database+standard)",
-          ...(q ? { q } : {}),
-        },
-      );
-      const expected = {
-        operatorIdentifier: "OR",
-        children: [
-          {
-            operatorIdentifier: "AND",
-            children: [
-              { identifier: "isRecommended", value: "true" },
-              { identifier: "isFairAssist", value: "false" },
-              { identifier: "registry", value: ["database", "standard"] },
-            ],
-          },
-        ],
-      };
-      expect(store.commit).toHaveBeenCalledWith(
-        "advancedSearch/setAdvancedSearch",
-        expected,
-      );
-      expect(store.commit).toHaveBeenCalledWith(
-        "advancedSearch/setEditAdvancedSearch",
-        expected,
-      );
-      expect(mockFetchAction).toHaveBeenCalledWith(expect.any(Object), q);
-    },
-  );
-
-  it.each([
-    { response: [{ id: 1, name: "Cached result" }] },
-    { response: {} },
-    { query: { fields: [{ identifier: "registry" }] } },
-    { query: { fields: {} } },
-  ])(
-    "preserves existing results or query instead of parsing URL fields: %j",
-    (getters) => {
-      wrapper = mountComponent(getters, {
-        operator: "AND",
-        fields: "(registry=standard)",
+  it("loads a changed URL despite existing results and keeps that search if a stale response arrives", async () => {
+    let resolveOld;
+    const execute = vi
+      .spyOn(GraphClient.prototype, "executeQuery")
+      .mockResolvedValueOnce({
+        advancedSearch: [{ id: 1, name: "Existing records" }],
+      })
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveOld = resolve;
+        }),
+      )
+      .mockResolvedValueOnce({
+        advancedSearch: [{ id: 2, name: "Current records" }],
       });
-      expect(store.commit).not.toHaveBeenCalled();
-      expect(mockFetchAction).not.toHaveBeenCalled();
-    },
-  );
+    const oldQuery = {
+      operator: "_and",
+      fields: "(operator=_and&registry=Database)",
+    };
+    mountComponent({}, oldQuery, true);
+    await flushPromises();
+
+    route.query = { ...oldQuery, q: "older request" };
+    await flushPromises();
+
+    const currentSearch = {
+      operatorIdentifier: "_and",
+      children: [
+        {
+          operatorIdentifier: "_or",
+          children: [
+            { identifier: "status", value: ["ready", "in_development"] },
+          ],
+        },
+        {
+          operatorIdentifier: "_or",
+          children: [
+            {
+              identifier: "databasetype",
+              value: ["repository", "knowledgebase_and_repository"],
+            },
+          ],
+        },
+        {
+          operatorIdentifier: "_not",
+          children: [{ identifier: "subjects", value: ["Life Science"] }],
+        },
+      ],
+    };
+    const query = encodeAdvancedSearchQuery(
+      currentSearch,
+      'R&D + (open) "science"',
+    );
+    route.query = query;
+    await flushPromises();
+    resolveOld({ advancedSearch: [{ id: 3, name: "Older records" }] });
+    await flushPromises();
+
+    expect(execute).toHaveBeenCalledTimes(3);
+    const expectedWhere = {
+      operator: "_and",
+      fields: [
+        { operator: "_or", status: ["ready", "in_development"] },
+        {
+          operator: "_or",
+          type: ["repository", "knowledgebase_and_repository"],
+        },
+        { operator: "_not", subjects: ["life science"] },
+      ],
+    };
+    expect(execute.mock.calls[2][0].queryArguments).toEqual({
+      q: query.q,
+      where: expectedWhere,
+    });
+    expect(store.getters["advancedSearch/getEditAdvancedSearch"]).toEqual(
+      currentSearch,
+    );
+    expect(store.getters["advancedSearch/getAdvancedSearchResponse"]).toEqual([
+      { id: 2, name: "Current records" },
+    ]);
+    expect(store.getters["advancedSearch/getCompletedAdvancedSearch"]).toEqual({
+      urlQuery: query,
+      params: expectedWhere,
+    });
+
+    route.query = { ...query, unrelated: "changed" };
+    await flushPromises();
+    expect(execute).toHaveBeenCalledTimes(3);
+  });
+
+  it("reopens the completed search URL in a fresh store and sends identical filters", async () => {
+    const execute = vi
+      .spyOn(GraphClient.prototype, "executeQuery")
+      .mockResolvedValue({ advancedSearch: [] });
+    const search = {
+      operatorIdentifier: "_and",
+      children: [
+        {
+          operatorIdentifier: "_or",
+          children: [
+            { identifier: "status", value: ["ready"] },
+            { identifier: "status", value: ["in_development"] },
+          ],
+        },
+        {
+          operatorIdentifier: "_or",
+          children: [
+            {
+              identifier: "databasetype",
+              value: ["repository", "knowledgebase_and_repository"],
+            },
+          ],
+        },
+        {
+          operatorIdentifier: "_not",
+          children: [
+            { identifier: "subjects", value: ["Life Science"] },
+            { identifier: "hasPublication", value: false },
+          ],
+        },
+      ],
+    };
+    const searchText = 'R&D + (open) "science"';
+    const submittedUrl = stringifyQuery(
+      encodeAdvancedSearchQuery(search, searchText),
+    );
+    wrapper = mountComponent({}, parseQuery(submittedUrl), true);
+    await flushPromises();
+    const saved = store.getters["advancedSearch/getCompletedAdvancedSearch"];
+    expect(saved.params).toEqual({
+      operator: "_and",
+      fields: [
+        { operator: "_or", status: ["ready", "in_development"] },
+        {
+          operator: "_or",
+          type: ["repository", "knowledgebase_and_repository"],
+        },
+        { operator: "_not", subjects: ["life science"], hasPublication: false },
+      ],
+    });
+    const originalStore = store;
+    wrapper.unmount();
+
+    const savedUrl = stringifyQuery(saved.urlQuery);
+    wrapper = mountComponent({}, parseQuery(savedUrl), true);
+    await flushPromises();
+
+    expect(store).not.toBe(originalStore);
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(new GraphClient().buildQuery(execute.mock.calls[1][0])).toBe(
+      new GraphClient().buildQuery(execute.mock.calls[0][0]),
+    );
+    expect(store.getters["advancedSearch/getEditAdvancedSearch"]).toEqual(
+      search,
+    );
+    expect(store.getters["advancedSearch/getAdvancedSearchText"]).toBe(
+      searchText,
+    );
+  });
+
+  it("clears stale results for a malformed link without calling GraphQL", async () => {
+    const execute = vi
+      .spyOn(GraphClient.prototype, "executeQuery")
+      .mockResolvedValue({
+        advancedSearch: [{ id: 1, name: "Existing records" }],
+      });
+    wrapper = mountComponent(
+      {},
+      {
+        operator: "_and",
+        fields: "(operator=_and&registry=Database)",
+      },
+      true,
+    );
+    await flushPromises();
+
+    route.query = { operator: "_and", fields: "[" };
+    await flushPromises();
+
+    expect(execute).toHaveBeenCalledOnce();
+    expect(store.getters["advancedSearch/getAdvancedSearchResponse"]).toEqual(
+      [],
+    );
+    expect(
+      store.getters["advancedSearch/getCompletedAdvancedSearch"],
+    ).toBeNull();
+    expect(wrapper.find("error-page-stub").exists()).toBe(true);
+  });
 });

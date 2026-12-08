@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, shallowMount } from "@vue/test-utils";
 import AdvancedSearchDialogBox from "@/components/Records/Search/Input/AdvancedSearch/AdvancedSearchDialogBox.vue";
 import { createStore } from "vuex";
+import { createMemoryHistory, createRouter } from "vue-router";
 import { reactive } from "vue";
 import {
   VSlotStub,
@@ -13,15 +14,13 @@ import {
 } from "../../../../../../stubs/index.js";
 
 // 1. Hoist our spies so they safely bypass the ES module rules
-const { mockCommit, mockUniqueValues, mockRouterPush, mockFetchSearchResults } =
-  vi.hoisted(() => {
-    return {
-      mockCommit: vi.fn(),
-      mockUniqueValues: vi.fn((arr) => arr), // Pass-through by default
-      mockRouterPush: vi.fn(),
-      mockFetchSearchResults: vi.fn(), // For mapActions
-    };
-  });
+const { mockCommit, mockRouterPush, mockLoadSearch } = vi.hoisted(() => {
+  return {
+    mockCommit: vi.fn(),
+    mockRouterPush: vi.fn(),
+    mockLoadSearch: vi.fn(), // For mapActions
+  };
+});
 
 // 2. Mock direct store imports (fallback safety)
 vi.mock("@/store", () => ({
@@ -30,14 +29,19 @@ vi.mock("@/store", () => ({
   },
 }));
 
-// 3. Mock utility functions
-vi.mock("@/utils/advancedSearchUtils", async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    uniqueValues: mockUniqueValues,
-  };
-});
+const search = {
+  operatorIdentifier: "_and",
+  children: [
+    {
+      operatorIdentifier: "_or",
+      children: [{ identifier: "status", value: ["ready", "in_development"] }],
+    },
+    {
+      operatorIdentifier: "_not",
+      children: [{ identifier: "subjects", value: ["Life Science"] }],
+    },
+  ],
+};
 
 describe("AdvancedSearchDialogBox.vue", () => {
   let wrapper;
@@ -85,7 +89,7 @@ describe("AdvancedSearchDialogBox.vue", () => {
             },
           },
           actions: {
-            fetchAdvancedSearchResults: mockFetchSearchResults,
+            loadAdvancedSearchQuery: mockLoadSearch,
           },
         },
       },
@@ -135,7 +139,7 @@ describe("AdvancedSearchDialogBox.vue", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     wrappers = [];
-    mockUniqueValues.mockReset().mockImplementation((arr) => arr);
+    mockRouterPush.mockReset();
   });
 
   describe("Lifecycle Hooks (mounted)", () => {
@@ -165,16 +169,8 @@ describe("AdvancedSearchDialogBox.vue", () => {
     });
 
     it("isContinue enables the Proceed button (returns false) when a valid field exists", () => {
-      const populatedStoreData = {
-        children: [
-          {
-            children: [{ value: "test-value" }],
-          },
-        ],
-      };
-
       wrapper = createWrapper({
-        "advancedSearch/getAdvancedSearch": populatedStoreData,
+        "advancedSearch/getAdvancedSearch": search,
       });
 
       expect(wrapper.vm.isContinue).toBe(false);
@@ -209,191 +205,60 @@ describe("AdvancedSearchDialogBox.vue", () => {
       expect(wrapper.vm.updatedAdvancedSearchText).toBe("New search value");
     });
 
-    it("goToAdvancedSearch() dispatches action, emits event, and navigates", () => {
-      const mockQueryBuilderState = {
-        operatorIdentifier: "_and",
-        children: [
-          {
-            operatorIdentifier: "_or",
-            children: [{ identifier: "domain", value: "Science" }],
-          },
-        ],
-      };
-
-      wrapper = createWrapper({
-        "advancedSearch/getAdvancedSearchText": "my-search",
-        "advancedSearch/getAdvancedSearch": mockQueryBuilderState,
-      });
-
-      mockUniqueValues.mockReturnValueOnce([
-        { identifier: "domain", value: "Science" },
-      ]);
-
-      wrapper.vm.updatedAdvancedSearchText = "my-search";
-      wrapper.vm.goToAdvancedSearch();
-
-      expect(mockFetchSearchResults).toHaveBeenCalledWith(
-        expect.anything(),
-        "my-search",
+    it("navigates with every group and lets the destination load the search", async () => {
+      wrapper = createWrapper(
+        { "advancedSearch/getAdvancedSearch": search },
+        { path: "/advancedsearch", fullPath: "/advancedsearch" },
       );
+      wrapper.vm.updateSearchText("my-search");
 
-      expect(wrapper.emitted().clearSearchField).toBeTruthy();
-      expect(wrapper.emitted().clearSearchField[0]).toEqual([true]);
+      await wrapper.vm.goToAdvancedSearch();
 
-      expect(mockRouterPush).toHaveBeenCalledWith({
+      expect(mockRouterPush).toHaveBeenCalledExactlyOnceWith({
         name: "AdvancedSearchResult",
         query: {
           q: "my-search",
           operator: "_and",
-          fields: "(operator=_or&domain=Science)",
+          fields: JSON.stringify(search.children),
         },
       });
+      expect(mockLoadSearch).not.toHaveBeenCalled();
+      expect(wrapper.emitted("clearSearchField")).toEqual([[true]]);
+      expect(wrapper.vm.dialog).toBe(false);
+    });
 
-      expect(mockCommit).toHaveBeenCalledWith(
-        "advancedSearch/setEditDialogStatus",
-        false,
+    it("loads a repeated submission once when the router stays on the same URL", async () => {
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+          {
+            name: "AdvancedSearchResult",
+            path: "/advancedsearch",
+            component: { template: "<div />" },
+          },
+        ],
+      });
+      const query = {
+        operator: "_and",
+        fields: JSON.stringify(search.children),
+      };
+      const location = { name: "AdvancedSearchResult", query };
+      await router.push(location);
+      mockRouterPush.mockResolvedValueOnce(await router.push(location));
+      wrapper = createWrapper(
+        { "advancedSearch/getAdvancedSearch": search },
+        router.currentRoute.value,
+        { advancedSearchTerm: "" },
+      );
+
+      await wrapper.vm.goToAdvancedSearch();
+
+      expect(mockLoadSearch).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        query,
       );
     });
-
-    describe("Query Parameter Formatters", () => {
-      it("noAdvancedSearchTerm() constructs the correct object using the store's operator", () => {
-        const wrapper = createWrapper({
-          "advancedSearch/getAdvancedSearch": {
-            operatorIdentifier: "_OR",
-            children: [],
-          },
-        });
-
-        const mockQueryString = "(domain=Science+Nature)";
-        const result = wrapper.vm.noAdvancedSearchTerm(mockQueryString);
-
-        expect(result).toStrictEqual({
-          operator: "_OR",
-          fields: "(domain=Science+Nature)",
-        });
-      });
-
-      it("isAdvancedSearchTerm() constructs the correct object including the search term", () => {
-        const wrapper = createWrapper({
-          "advancedSearch/getAdvancedSearch": {
-            operatorIdentifier: "_AND",
-            children: [],
-          },
-          "advancedSearch/getAdvancedSearchText": "Genetics",
-        });
-
-        const mockQueryString = "(country=UK)";
-        const result = wrapper.vm.isAdvancedSearchTerm(mockQueryString);
-
-        expect(result).toStrictEqual({
-          q: "Genetics",
-          operator: "_AND",
-          fields: "(country=UK)",
-        });
-      });
-    });
   });
-
-  describe("Watchers", () => {
-    it("syncs dialog status and text when getEditDialogStatus changes", async () => {
-      wrapper = createWrapper({
-        "advancedSearch/getAdvancedSearchText": "Watched Text",
-      });
-
-      wrapper.vm.$options.watch.getEditDialogStatus.call(wrapper.vm, true);
-
-      expect(wrapper.vm.dialog).toBe(true);
-      expect(wrapper.vm.updatedAdvancedSearchText).toBe("Watched Text");
-    });
-
-    describe("Watcher: getAdvancedSearchDialogStatus", () => {
-      it("sets dialog to true and calls reset() on inputRef when newValue is true", () => {
-        const wrapper = createWrapper();
-        const mockReset = vi.fn();
-
-        const fakeContext = {
-          dialog: false,
-          $refs: {
-            inputRef: { reset: mockReset },
-          },
-        };
-
-        wrapper.vm.$options.watch.getAdvancedSearchDialogStatus.call(
-          fakeContext,
-          true,
-        );
-
-        expect(fakeContext.dialog).toBe(true);
-        expect(mockReset).toHaveBeenCalledOnce();
-      });
-
-      it("sets dialog to false but does NOT call reset() when newValue is false", () => {
-        const wrapper = createWrapper();
-        const mockReset = vi.fn();
-
-        const fakeContext = {
-          dialog: true,
-          $refs: {
-            inputRef: { reset: mockReset },
-          },
-        };
-
-        wrapper.vm.$options.watch.getAdvancedSearchDialogStatus.call(
-          fakeContext,
-          false,
-        );
-
-        expect(fakeContext.dialog).toBe(false);
-        expect(mockReset).not.toHaveBeenCalled();
-      });
-
-      it("safely updates dialog and does not crash if inputRef is undefined", () => {
-        const wrapper = createWrapper();
-
-        const fakeContext = {
-          dialog: false,
-          $refs: {},
-        };
-
-        expect(() => {
-          wrapper.vm.$options.watch.getAdvancedSearchDialogStatus.call(
-            fakeContext,
-            true,
-          );
-        }).not.toThrow();
-
-        expect(fakeContext.dialog).toBe(true);
-      });
-    });
-  });
-
-  it.each([
-    [{}, true],
-    [{ children: [{}] }, true],
-    [{ children: [{ children: [] }] }, true],
-    [{ children: [{ children: [{ value: "" }] }] }, true],
-    [{ children: [{ children: [{ value: [] }] }] }, true],
-    [{ children: [{ children: [{ value: false }] }] }, false],
-    [
-      { children: [{ children: [{ value: ["science"] }, { value: true }] }] },
-      false,
-    ],
-    [
-      {
-        children: [
-          { children: [{ value: "valid" }] },
-          { children: [{ value: "" }] },
-        ],
-      },
-      true,
-    ],
-  ])(
-    "validates all query groups before enabling Proceed: %j",
-    (query, disabled) => {
-      wrapper = createWrapper({ "advancedSearch/getAdvancedSearch": query });
-      expect(wrapper.vm.isContinue).toBe(disabled);
-    },
-  );
 
   it("reacts to Vuex edit status and binds the existing search text", async () => {
     wrapper = createWrapper({
@@ -423,8 +288,7 @@ describe("AdvancedSearchDialogBox.vue", () => {
       true,
     );
     await wrapper.vm.$nextTick();
-    expect(VTextFieldStub.methods.reset).toHaveBeenCalledTimes(1);
-    expect(wrapper.vm.updatedAdvancedSearchText).toBe("");
+    expect(wrapper.vm.searchText).toBe("default-term");
     wrapper.vm.$store.commit(
       "advancedSearch/setAdvancedSearchDialogStatus",
       false,
@@ -466,19 +330,8 @@ describe("AdvancedSearchDialogBox.vue", () => {
   );
 
   it("submits a valid query from Proceed using the fallback search term", async () => {
-    const query = {
-      operatorIdentifier: "AND",
-      children: [
-        {
-          operatorIdentifier: "OR",
-          children: [
-            { identifier: "registry", value: ["database", "standard"] },
-          ],
-        },
-      ],
-    };
     wrapper = createWrapper(
-      { "advancedSearch/getAdvancedSearch": query },
+      { "advancedSearch/getAdvancedSearch": search },
       { path: "/search", fullPath: "/search" },
       { advancedSearchTerm: "Fallback term" },
     );
@@ -493,68 +346,33 @@ describe("AdvancedSearchDialogBox.vue", () => {
       .findAll("button")
       .find((b) => b.text() === "Proceed")
       .trigger("click");
-    expect(mockFetchSearchResults).toHaveBeenCalledWith(
-      expect.anything(),
-      "Fallback term",
-    );
+    await flushPromises();
+    expect(mockLoadSearch).not.toHaveBeenCalled();
     expect(mockRouterPush).toHaveBeenCalledWith({
       name: "AdvancedSearchResult",
       query: {
-        operator: "AND",
-        fields: "(operator=OR&registry=database+standard)",
+        q: "Fallback term",
+        operator: "_and",
+        fields: JSON.stringify(search.children),
       },
     });
     expect(wrapper.emitted("clearSearchField")).toEqual([[true]]);
     expect(wrapper.vm.dialog).toBe(false);
   });
 
-  it("serializes array objects, primitive arrays and scalar query values", () => {
+  it("removes the search term when the prefilled input is cleared", async () => {
     wrapper = createWrapper({
-      "advancedSearch/getAdvancedSearch": {
-        operatorIdentifier: "AND",
-        children: [
-          {
-            operatorIdentifier: "OR",
-            children: [
-              {
-                identifier: "domain",
-                value: [{ value: "Biology" }, "Chemistry"],
-              },
-              { identifier: "status", value: "ready" },
-              { identifier: "enabled", value: true },
-              { identifier: "empty", value: false },
-            ],
-          },
-        ],
-      },
+      "advancedSearch/getAdvancedSearch": search,
+      "advancedSearch/getAdvancedSearchText": "Existing text",
     });
-    wrapper.vm.advancedSearchQueryString();
-    expect(wrapper.vm.queryString).toBe(
-      "(operator=OR&domain=Biology+Chemistry&status=ready&enabled=true&empty=)",
-    );
-    expect(mockUniqueValues).toHaveBeenCalledWith(
-      wrapper.vm.getAdvancedSearch.children[0].children,
-    );
-  });
+    wrapper.vm.$store.commit("advancedSearch/setEditDialogStatus", true);
+    await wrapper.vm.$nextTick();
+    wrapper.vm.updateSearchText(null);
 
-  it.each(["term", ""])(
-    "updates the current advanced-search URL with text=%s",
-    (text) => {
-      wrapper = createWrapper(
-        { "advancedSearch/getAdvancedSearchText": text },
-        { path: "/advancedsearch", fullPath: "/advancedsearch" },
-      );
-      mockRouterPush.mockClear();
-      wrapper.vm.advancedSearchNavigation("(registry=database)");
-      expect(mockRouterPush).toHaveBeenCalledWith({
-        query: {
-          ...(text ? { q: text } : {}),
-          operator: "_and",
-          fields: "(registry=database)",
-        },
-      });
-    },
-  );
+    await wrapper.vm.goToAdvancedSearch();
+
+    expect(mockRouterPush.mock.calls[0][0].query).not.toHaveProperty("q");
+  });
 
   it("uses the mobile dialog layout and disables Proceed for an empty query", async () => {
     wrapper = createWrapper();

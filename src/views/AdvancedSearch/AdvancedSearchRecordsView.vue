@@ -40,9 +40,6 @@
         </v-col>
       </v-row>
     </v-container>
-    <!--Dialog Box -->
-    <AdvancedSearchDialogBox />
-
     <!--Save Search Stepper in Dialog Box -->
     <SaveSearchStepper />
   </div>
@@ -52,7 +49,6 @@ import {mapActions, mapGetters, mapState} from "vuex";
 
 import JumpToTop from "@/components/Navigation/jumpToTop.vue";
 import Loaders from "@/components/Navigation/Loaders.vue";
-import AdvancedSearchDialogBox from "@/components/Records/Search/Input/AdvancedSearch/AdvancedSearchDialogBox.vue";
 import SaveSearchStepper from "@/components/Records/Search/SaveSearch/SaveSearchStepper.vue";
 import onScrollUtil from "@/utils/onScrollUtil";
 import AdvancedSearchButtons from "@/views/AdvancedSearch/AdvancedSearchButtons.vue";
@@ -62,7 +58,6 @@ import AdvancedSearchSelection from "@/views/AdvancedSearch/AdvancedSearchSelect
 export default {
   name: "AdvancedSearchRecordsView",
   components: {
-    AdvancedSearchDialogBox,
     JumpToTop,
     Loaders,
     AdvancedSearchResultTable,

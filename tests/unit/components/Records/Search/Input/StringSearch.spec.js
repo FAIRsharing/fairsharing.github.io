@@ -211,7 +211,7 @@ describe("StringSearch.vue", () => {
     expect(
       wrapper
         .findComponent({ name: "AdvancedSearch" })
-        .attributes("advanced-search-term"),
+        .props("advancedSearchTerm"),
     ).toBe("genomics");
     await wrapper.get("button.search-btn").trigger("click");
     expect($router.push).toHaveBeenCalledWith({

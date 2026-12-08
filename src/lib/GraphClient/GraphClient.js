@@ -1,4 +1,5 @@
 import axios from "axios";
+import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import Fragments from "./queries/fragments/fragments.json";
 
 class GraphQLClient {
@@ -59,8 +60,12 @@ class GraphQLClient {
     let client = this;
     let queryString = `${query["queryName"]}`; // query name
 
-    // Handle query parameters
-    if (query.queryParam) {
+    // Serialize typed arguments before falling back to legacy query parameters.
+    if (query.queryArguments) {
+      queryString = jsonToGraphQLQuery({
+        [query.queryName]: { __args: query.queryArguments },
+      });
+    } else if (query.queryParam) {
       queryString += "(";
       Object.keys(query.queryParam).forEach(function (key) {
         if (

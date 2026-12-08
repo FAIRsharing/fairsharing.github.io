@@ -27,7 +27,10 @@
       <span>Advanced Search</span>
     </v-btn>
 
-    <AdvancedSearchDialogBox />
+    <AdvancedSearchDialogBox
+      :advanced-search-term="advancedSearchTerm"
+      @clear-search-field="$emit('clearSearchField', $event)"
+    />
   </div>
 </template>
 
@@ -39,11 +42,16 @@ export default {
   name: "AdvancedSearch",
   components: { AdvancedSearchDialogBox },
   props: {
+    advancedSearchTerm: {
+      type: String,
+      default: "",
+    },
     showHomeSearch: {
       default: false,
       type: Boolean,
     },
   },
+  emits: ["clearSearchField"],
   setup() {
     const { xl, mdAndDown } = useDisplay();
     return { xl, mdAndDown };

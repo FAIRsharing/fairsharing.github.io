@@ -15,7 +15,7 @@
       >
         Download Results
       </v-btn>
-      <SaveSearchButton />
+      <SaveSearchButton v-if="getCompletedAdvancedSearch" />
     </div>
     <p class="text-body-2 mb-0 mt-4">
       <v-icon class="mr-1" size="small"> fas fa-info-circle</v-icon>
@@ -166,8 +166,13 @@ export default {
       "getAdvancedSearchResponse",
       "getLoadingStatus",
       "getErrorStatus",
-      "getAdvancedSearchQuery",
+      "getCompletedAdvancedSearch",
     ]),
+    searchRouteKey() {
+      if (this.$route.path.toLowerCase() !== "/advancedsearch") return null;
+      const { q, operator, fields } = this.$route.query;
+      return JSON.stringify({ q, operator, fields });
+    },
     // When there is no data in the table, hide pagination
     noPagination() {
       return (
@@ -177,99 +182,35 @@ export default {
     },
     sortData() {
       switch (this.sortBy) {
-      case "Name":
-        return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
-      case "Registry":
-        return [{ key: "registry", order: this.sortDesc ? "desc" : "asc" }];
-      case "Type":
-        return [{ key: "type", order: this.sortDesc ? "desc" : "asc" }];
-      case "Status":
-        return [{ key: "status", order: this.sortDesc ? "desc" : "asc" }];
-      case "Description":
-        return [
-          { key: "description", order: this.sortDesc ? "desc" : "asc" },
-        ];
-      default:
-        return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
+        case "Name":
+          return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
+        case "Registry":
+          return [{ key: "registry", order: this.sortDesc ? "desc" : "asc" }];
+        case "Type":
+          return [{ key: "type", order: this.sortDesc ? "desc" : "asc" }];
+        case "Status":
+          return [{ key: "status", order: this.sortDesc ? "desc" : "asc" }];
+        case "Description":
+          return [
+            { key: "description", order: this.sortDesc ? "desc" : "asc" },
+          ];
+        default:
+          return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
       }
     },
+  },
+  watch: {
+    searchRouteKey: "loadRouteSearch",
   },
   mounted() {
-    this.fetchQueryParams();
+    this.loadRouteSearch(this.searchRouteKey);
   },
   methods: {
-    ...mapActions("advancedSearch", ["fetchAdvancedSearchResults"]),
-    /**
-     * Fetch query from URL and display advancedSearch Result
-     */
-    fetchQueryParams() {
-      if (
-        Array.isArray(this.getAdvancedSearchResponse) &&
-        !this.getAdvancedSearchResponse.length &&
-        Array.isArray(this.getAdvancedSearchQuery["fields"]) &&
-        !this.getAdvancedSearchQuery["fields"].length
-      ) {
-        // Checking if advancedsearch has query parameters
-        if (Object.keys(this.$route.query).length) {
-          const routeQuery = this.$route.query;
-          //Query format is same as setAdvancedSearch mutation
-          let searchQuery = {
-            operatorIdentifier: "",
-            children: [],
-          };
-
-          searchQuery["operatorIdentifier"] = routeQuery["operator"];
-
-          //Destructuring the fields string into valid setAdvancedSearch format to execute the query
-          const searchFieldsArr = routeQuery["fields"]
-            .split(/^\((.*)\)$/) //removes only first and last parenthesis
-            .filter((item) => item); //Filter is used to remove empty string
-          searchFieldsArr.forEach((item) => {
-            const itemArr = item.split("&");
-            let searchObj = {
-              operatorIdentifier: "",
-              children: [],
-            };
-            itemArr.forEach((subItem) => {
-              const paramValues = subItem.split("=");
-              if (paramValues[0] === "operator") {
-                searchObj["operatorIdentifier"] = paramValues[1];
-              }
-              else {
-                let advancedSearchParams = {
-                  identifier: "",
-                  value: [] || Boolean,
-                };
-                advancedSearchParams["identifier"] = paramValues[0];
-                // For boolean/string values
-                if (paramValues[1] === "true" || paramValues[1] === "false") {
-                  advancedSearchParams["value"] = paramValues[1];
-                }
-                else {
-                  advancedSearchParams["value"] = paramValues[1].split("+");
-                }
-                searchObj["children"].push(advancedSearchParams);
-              }
-            });
-
-            searchQuery["children"].push(searchObj);
-          });
-
-          //Committing the URL query param to setAdvancedSearch mutation in appropriate format to execute the advancedSearchQuery
-          this.$store.commit("advancedSearch/setAdvancedSearch", searchQuery);
-
-          //Committing the URL query param to setEditAdvancedSearch mutation in appropriate format to execute the edit advanced search
-          this.$store.commit(
-            "advancedSearch/setEditAdvancedSearch",
-            searchQuery,
-          );
-
-          //Calling the fetch method to get the result
-          if (routeQuery["q"]) this.fetchAdvancedSearchResults(routeQuery["q"]);
-          else this.fetchAdvancedSearchResults(routeQuery["q"]);
-        }
-      }
+    ...mapActions("advancedSearch", ["loadAdvancedSearchQuery"]),
+    loadRouteSearch(key) {
+      if (key !== null) this.loadAdvancedSearchQuery(JSON.parse(key));
     },
+
     /**
      * Download Results on click of download result button
      */

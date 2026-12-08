@@ -24,10 +24,12 @@
       class="ma-2 selectionWrapper d-flex flex-column"
     >
       <div class="chips-holder mb-2">
+        <p v-if="item.operator === '_not'" class="mx-2 mt-2 mb-0">
+          Exclude records matching any of these filters
+        </p>
         <div
-          v-for="([key, value], idx) in Object.entries(item)"
-          id="individualChips"
-          :key="idx"
+          v-for="[key, value] in filterEntries(item)"
+          :key="key"
           class="individualChips d-flex flex-column align-center"
         >
           <div
@@ -93,17 +95,14 @@ export default {
   },
 
   methods: {
-    /**
-     * Print the within selection operator (_and/_or)
-     * @param {Object} item - Selection object
-     * @returns {String} operator - Operator _and/_or formatted as and/or
-     */
-    printSelectedOperator(item) {
-      let operatorValue;
-      for (let i = 0; i < Object.entries(item).length; i++) {
-        operatorValue = Object.entries(item)[0][1];
-      }
-      return this.printOperator(operatorValue);
+    filterEntries(group) {
+      return Object.entries(group).filter(([key]) => key !== "operator");
+    },
+
+    printSelectedOperator(group) {
+      return this.printOperator(
+        group.operator === "_not" ? "_or" : group.operator,
+      );
     },
 
     /**
@@ -119,8 +118,7 @@ export default {
         }
         if (value === false || value[0] === "false") {
           return "false";
-        }
-        else {
+        } else {
           refinedValues = value
             .map((item) => this.cleanString(item))
             .join(" OR ");
@@ -151,6 +149,7 @@ export default {
     printOperator(value) {
       if (value === "_and") return "And";
       else if (value === "_or") return "Or";
+      else if (value === "_not") return "Not";
     },
 
     /**
@@ -222,10 +221,6 @@ export default {
         text-overflow: ellipsis;
         width: 100%;
       }
-      &:first-child {
-        display: none !important;
-      }
-
       &:last-child {
         .operatorChip {
           display: none !important;

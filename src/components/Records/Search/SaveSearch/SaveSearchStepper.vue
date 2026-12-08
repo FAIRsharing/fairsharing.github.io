@@ -158,7 +158,7 @@
                   :class="{
                     'mb-3': $vuetify.display.smAndDown,
                   }"
-                  :disabled="!searchForm"
+                  :disabled="!searchForm || !getCompletedAdvancedSearch"
                   :loading="loading"
                   class="order-md-2"
                   color="success order-md-1"
@@ -236,10 +236,13 @@ export default {
       "getUserSelected",
       "getShowStepper",
     ]),
-    ...mapGetters("advancedSearch", ["getAdvancedSearchQuery"]),
+    ...mapGetters("advancedSearch", ["getCompletedAdvancedSearch"]),
   },
 
   watch: {
+    getCompletedAdvancedSearch() {
+      if (this.stepperDialog) this.closeStepperDialog();
+    },
     async getSaveSearchStepperDialog(newValue) {
       this.stepperDialog = newValue;
       //When the search stepper is visible
@@ -266,18 +269,26 @@ export default {
      * Save Search method
      */
     async saveSearch() {
+      const completedSearch = this.getCompletedAdvancedSearch;
+      if (!completedSearch) return;
+
+      const { urlQuery, params } = completedSearch;
+      const { href } = this.$router.resolve({
+        name: "AdvancedSearchResult",
+        query: urlQuery,
+      });
       this.loading = true;
-      let saveSearchObj = {
+      const saveSearchObj = {
         name: this.searchName,
         comments: this.searchComment,
-        url: window.location.origin + this.$route.fullPath,
+        url: new URL(href, window.location.origin).href,
         fairsharing_record_ids: this.getPolicySelected,
         user_ids:
           this.getUserSelected && this.getUserSelected.length
             ? this.getUserSelected
             : [this.user().id],
         organisation_ids: this.getOrganisationSelected,
-        params: this.getAdvancedSearchQuery,
+        params,
       };
 
       const searchResult = await restClient.saveSearch(

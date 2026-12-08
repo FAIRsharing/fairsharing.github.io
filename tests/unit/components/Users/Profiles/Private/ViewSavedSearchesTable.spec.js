@@ -1,6 +1,11 @@
 import { flushPromises, shallowMount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "vuex";
+import { parseQuery, stringifyQuery } from "vue-router";
+import {
+  decodeAdvancedSearchQuery,
+  encodeAdvancedSearchQuery,
+} from "@/utils/advancedSearchUrl.js";
 import ViewSavedSearchesTable from "@/components/Users/Profiles/Private/ViewSavedSearchesTable.vue";
 import {
   VBtnStub,
@@ -39,6 +44,25 @@ describe("ViewSavedSearchesTable.vue", () => {
   let mockActions;
   let wrappers;
 
+  const savedAdvancedSearch = {
+    operatorIdentifier: "_and",
+    children: [
+      {
+        operatorIdentifier: "_and",
+        children: [{ identifier: "registry", value: ["Database"] }],
+      },
+      {
+        operatorIdentifier: "_not",
+        children: [{ identifier: "subjects", value: ["Life Science"] }],
+      },
+    ],
+  };
+  const savedSearchUrl =
+    "/advancedsearch?" +
+    stringifyQuery(
+      encodeAdvancedSearchQuery(savedAdvancedSearch, "R&D + data"),
+    );
+
   // Reusable Mock Data
   const mockCreatedSearches = [
     {
@@ -50,7 +74,7 @@ describe("ViewSavedSearchesTable.vue", () => {
         { id: 1, username: "user1" },
         { id: 2, username: "user2" },
       ],
-      url: "/search?q=created",
+      url: savedSearchUrl,
       comments: "Created search comment",
       fairsharingRecords: [{ id: 42, name: "Example record" }],
       organisations: [{ id: 7, name: "Example organisation" }],
@@ -293,9 +317,19 @@ describe("ViewSavedSearchesTable.vue", () => {
     const wrapper = createWrapper();
     await wrapper.vm.$nextTick();
     expect(wrapper.find('a[href="/users/1"]').text()).toBe("user1");
-    expect(wrapper.find('a[href="/search?q=created"]').text()).toBe(
-      "Created Search 1",
+    const searchLink = wrapper
+      .findAll("a")
+      .find((link) => link.text() === "Created Search 1");
+    expect(searchLink.attributes("href")).toBe(savedSearchUrl);
+    const url = new URL(
+      searchLink.attributes("href"),
+      "https://fairsharing.org",
     );
+    expect(url.pathname).toBe("/advancedsearch");
+    expect(decodeAdvancedSearchQuery(parseQuery(url.search))).toEqual({
+      search: savedAdvancedSearch,
+      searchText: "R&D + data",
+    });
     expect(wrapper.find('a[href="/42"]').text()).toBe("Example record");
     expect(wrapper.find('a[href="/organisations/7"]').text()).toBe(
       "Example organisation",

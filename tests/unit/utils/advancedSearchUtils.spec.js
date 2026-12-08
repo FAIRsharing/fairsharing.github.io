@@ -43,6 +43,24 @@ describe("advancedSearchUtils.js", function () {
     expect(uniqueValuesResult).toStrictEqual(expectedResult);
   });
 
+  it("merges repeated option values without changing input or splitting commas", () => {
+    const rules = [
+      {
+        identifier: "subjects",
+        value: [{ title: "Earth, Life", value: "Earth, Life" }],
+      },
+      { identifier: "subjects", value: ["Earth, Life", "Science"] },
+      { identifier: "hasPublication", value: false },
+    ];
+    const original = structuredClone(rules);
+
+    expect(uniqueValues(rules)).toEqual([
+      { identifier: "subjects", value: [rules[0].value[0], "Science"] },
+      { identifier: "hasPublication", value: false },
+    ]);
+    expect(rules).toEqual(original);
+  });
+
   it("method removeItem should remove the selected item and return the updated array", function () {
     let inputArr = ["A", "B", "C", "D"];
     let resultArr = ["A", "B", "C"];

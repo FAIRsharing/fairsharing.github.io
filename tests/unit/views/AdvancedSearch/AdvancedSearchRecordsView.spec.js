@@ -109,7 +109,6 @@ describe("AdvancedSearchRecordsView.vue", () => {
         stubs: [
           "JumpToTop",
           "Loaders",
-          "AdvancedSearchDialogBox",
           "SaveSearchStepper",
           "AdvancedSearchButtons",
           "AdvancedSearchResultTable",

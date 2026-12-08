@@ -128,9 +128,34 @@ describe("AdvancedSearchSelection.vue", () => {
     );
   });
 
-  it("extracts the first value in printSelectedOperator", () => {
+  it("reads the operator by key in printSelectedOperator", () => {
     wrapper = mountComponent();
-    const mockItem = { operator: "_or", otherKey: "val" };
+    const mockItem = { otherKey: "val", operator: "_or" };
     expect(wrapper.vm.printSelectedOperator(mockItem)).toBe("Or");
+  });
+
+  it("labels a NOT group as excluding any matching filter", () => {
+    wrapper = mountComponent(
+      {},
+      {},
+      {
+        query: {
+          operator: "_and",
+          fields: [
+            {
+              operator: "_not",
+              subjects: ["Life Science"],
+              hasPublication: false,
+            },
+          ],
+        },
+      },
+    );
+
+    expect(wrapper.text()).toContain(
+      "Exclude records matching any of these filters",
+    );
+    expect(wrapper.findAll(".individualChips")).toHaveLength(2);
+    expect(wrapper.get(".operatorChip").text()).toBe("Or");
   });
 });

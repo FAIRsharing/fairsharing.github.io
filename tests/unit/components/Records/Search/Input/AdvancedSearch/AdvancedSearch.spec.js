@@ -61,6 +61,14 @@ describe("AdvancedSearch.vue", () => {
     mockMdAndDown.value = false;
   });
 
+  it("passes the caller’s search text to the dialog and forwards its clear event", () => {
+    wrapper = createWrapper({ advancedSearchTerm: "R&D + data" });
+    const dialog = wrapper.getComponent({ name: "AdvancedSearchDialogBox" });
+    expect(dialog.props("advancedSearchTerm")).toBe("R&D + data");
+    dialog.vm.$emit("clearSearchField", true);
+    expect(wrapper.emitted("clearSearchField")).toEqual([[true]]);
+  });
+
   describe("Responsive Vuetify Sizes", () => {
     it("applies 'x-large' size when showHomeSearch is false AND xl display is true", async () => {
       mockXl.value = true;

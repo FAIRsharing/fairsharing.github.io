@@ -54,9 +54,6 @@
               <td>
                 {{ props.item.createdAt }}
               </td>
-              <!-- <td>
-                {{ props.item.curator }}
-              </td> -->
               <td>
                 <v-menu>
                   <template #activator="{ props: menuProps }">
@@ -96,6 +93,12 @@
               </td>
               <td>
                 {{ props.item.processingNotes }}
+              </td>
+              <td class="text-capitalize">
+                {{ props.item.isApproved }}
+              </td>
+              <td class="text-capitalize">
+                {{ props.item.isComplete }}
               </td>
               <td>
                 <div v-if="props.item.creator === 'unknown'">
@@ -190,6 +193,8 @@ export default {
           processingNotes: item.processingNotes
             ? item.processingNotes.note
             : "None",
+          isApproved: item.isApproved,
+          isComplete: item.isComplete,
         };
         object.createdAt = this.formatDate(item.createdAt);
         if (item.curator) {

@@ -39,3 +39,6 @@ src/lib/Prerender/organisations.generated.json
 .prerender-cache/
 src/lib/Prerender/build-context.json
 jsonld/*.jsonld
+
+# Local ZED folder
+.zed

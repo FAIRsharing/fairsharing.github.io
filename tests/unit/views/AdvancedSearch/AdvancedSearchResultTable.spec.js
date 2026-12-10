@@ -397,6 +397,85 @@ describe("AdvancedSearchResultTable.vue", () => {
     },
   );
 
+  it.each(["operator=_and", "operator"])(
+    "parses comma-separated URL groups independently with %s in the second group",
+    (secondOperator) => {
+      wrapper = mountComponent(
+        {},
+        {
+          q: "testss",
+          operator: "_and",
+          fields: `(operator=_not&registry=fairassist),(${secondOperator}&databasetype=knowledgebase)`,
+        },
+      );
+      const expected = {
+        operatorIdentifier: "_and",
+        children: [
+          {
+            operatorIdentifier: "_not",
+            children: [{ identifier: "registry", value: ["fairassist"] }],
+          },
+          {
+            operatorIdentifier: "_and",
+            children: [
+              { identifier: "databasetype", value: ["knowledgebase"] },
+            ],
+          },
+        ],
+      };
+
+      expect(store.commit).toHaveBeenCalledWith(
+        "advancedSearch/setAdvancedSearch",
+        expected,
+      );
+      expect(store.commit).toHaveBeenCalledWith(
+        "advancedSearch/setEditAdvancedSearch",
+        expected,
+      );
+      expect(mockFetchAction).toHaveBeenCalledWith(
+        expect.any(Object),
+        "testss",
+      );
+    },
+  );
+
+  it("preserves list values and parentheses inside values across three URL groups", () => {
+    wrapper = mountComponent(
+      {},
+      {
+        operator: "_and",
+        fields:
+          "(operator=_not&registry=fairassist),(operator=_or&databasetype=knowledgebase+repository),(operator=_and&name=Example (database))",
+      },
+    );
+
+    expect(store.commit).toHaveBeenCalledWith(
+      "advancedSearch/setAdvancedSearch",
+      {
+        operatorIdentifier: "_and",
+        children: [
+          {
+            operatorIdentifier: "_not",
+            children: [{ identifier: "registry", value: ["fairassist"] }],
+          },
+          {
+            operatorIdentifier: "_or",
+            children: [
+              {
+                identifier: "databasetype",
+                value: ["knowledgebase", "repository"],
+              },
+            ],
+          },
+          {
+            operatorIdentifier: "_and",
+            children: [{ identifier: "name", value: ["Example (database)"] }],
+          },
+        ],
+      },
+    );
+  });
+
   it.each([
     { response: [{ id: 1, name: "Cached result" }] },
     { response: {} },

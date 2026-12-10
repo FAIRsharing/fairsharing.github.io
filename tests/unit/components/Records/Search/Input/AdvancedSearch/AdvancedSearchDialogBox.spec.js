@@ -537,6 +537,71 @@ describe("AdvancedSearchDialogBox.vue", () => {
     );
   });
 
+  it.each(["sasdasd", ""])(
+    "preserves all filter groups when navigating with search text %j",
+    (text) => {
+      const groups = [
+        {
+          operatorIdentifier: "_not",
+          children: [{ identifier: "registry", value: ["fairassist"] }],
+        },
+        {
+          operatorIdentifier: "_and",
+          children: [
+            {
+              identifier: "databasetype",
+              value: ["knowledgebase_and_repository"],
+            },
+          ],
+        },
+      ];
+      wrapper = createWrapper({
+        "advancedSearch/getAdvancedSearchText": text,
+        "advancedSearch/getAdvancedSearch": {
+          operatorIdentifier: "_and",
+          children: groups,
+        },
+      });
+
+      wrapper.vm.goToAdvancedSearch();
+
+      expect(mockRouterPush).toHaveBeenCalledWith({
+        name: "AdvancedSearchResult",
+        query: {
+          ...(text ? { q: text } : {}),
+          operator: "_and",
+          fields:
+            "(operator=_not&registry=fairassist),(operator=_and&databasetype=knowledgebase_and_repository)",
+        },
+      });
+      expect(mockUniqueValues).toHaveBeenCalledTimes(2);
+      expect(mockUniqueValues).toHaveBeenNthCalledWith(1, groups[0].children);
+      expect(mockUniqueValues).toHaveBeenNthCalledWith(2, groups[1].children);
+    },
+  );
+
+  it("rebuilds filter groups on repeated submissions and clears removed filters", () => {
+    wrapper = createWrapper({
+      "advancedSearch/getAdvancedSearch": {
+        operatorIdentifier: "_and",
+        children: [
+          {
+            operatorIdentifier: "_not",
+            children: [{ identifier: "registry", value: ["fairassist"] }],
+          },
+        ],
+      },
+    });
+
+    wrapper.vm.advancedSearchQueryString();
+    wrapper.vm.advancedSearchQueryString();
+    expect(wrapper.vm.queryString).toBe("(operator=_not&registry=fairassist)");
+
+    wrapper.vm.$store.state.advancedSearch.query.children = [];
+    wrapper.vm.advancedSearchQueryString();
+    expect(wrapper.vm.queryString).toBe("");
+  });
+
   it.each(["term", ""])(
     "updates the current advanced-search URL with text=%s",
     (text) => {

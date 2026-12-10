@@ -131,7 +131,6 @@
 <script>
 import { isBoolean, isObject } from "lodash-es";
 import { mapActions, mapGetters } from "vuex";
-
 import TooltipComponent from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderComponents/UtilComponents/TooltipComponent.vue";
 import QueryBuilderView from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderView.vue";
 import { uniqueValues } from "@/utils/advancedSearchUtils";
@@ -251,8 +250,7 @@ export default {
     goToAdvancedSearch() {
       if (this.updatedAdvancedSearchText) {
         this.fetchAdvancedSearchResults(this.updatedAdvancedSearchText);
-      }
-      else {
+      } else {
         this.fetchAdvancedSearchResults(this.advancedSearchTerm);
       }
 
@@ -269,6 +267,7 @@ export default {
      * and create URL by inserting array of objects into string
      */
     advancedSearchQueryString() {
+      console.log("this.getAdvancedSearch", this.getAdvancedSearch);
       if (
         this.getAdvancedSearch["children"] &&
         this.getAdvancedSearch["children"].length
@@ -287,15 +286,13 @@ export default {
               params["value"].forEach((item) => {
                 if (isObject(item)) {
                   valuesArr.push(item.value);
-                }
-                else {
+                } else {
                   valuesArr.push(item);
                 }
               });
 
               this.queryString += valuesArr.join("+");
-            }
-            else if (params["value"]) {
+            } else if (params["value"]) {
               this.queryString += params["value"];
             }
           });
@@ -316,8 +313,7 @@ export default {
             name: "AdvancedSearchResult",
             query: this.isAdvancedSearchTerm(queryString),
           });
-        }
-        else {
+        } else {
           this.$router.push({
             name: "AdvancedSearchResult",
             query: this.noAdvancedSearchTerm(queryString),
@@ -330,8 +326,7 @@ export default {
           this.$router.push({
             query: this.isAdvancedSearchTerm(queryString),
           });
-        }
-        else {
+        } else {
           this.$router.push({
             query: this.noAdvancedSearchTerm(queryString),
           });

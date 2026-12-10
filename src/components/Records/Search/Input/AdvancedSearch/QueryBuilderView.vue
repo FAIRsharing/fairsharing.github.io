@@ -129,6 +129,10 @@ export default {
             name: "OR",
             identifier: "_or",
           },
+          {
+            name: "NOT",
+            identifier: "_not",
+          },
         ],
         rules: [
           {

@@ -1,16 +1,16 @@
-import { shallowMount } from "@vue/test-utils";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createVuetify } from "vuetify";
-import { createStore } from "vuex";
+import {shallowMount} from "@vue/test-utils";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {createVuetify} from "vuetify";
+import {createStore} from "vuex";
 import {
-  VDataIteratorStub,
-  VBtnToggleStub,
-  VDataTableFooterStub,
-  VSlotStub,
-  VBtnStub,
-  VIconStub,
-  VTextFieldStub,
-  VSelectStub,
+    VBtnStub,
+    VBtnToggleStub,
+    VDataIteratorStub,
+    VDataTableFooterStub,
+    VIconStub,
+    VSelectStub,
+    VSlotStub,
+    VTextFieldStub,
 } from "../../../stubs/index.js";
 import AdvancedSearchResultTable from "@/views/AdvancedSearch/AdvancedSearchResultTable.vue";
 
@@ -403,7 +403,7 @@ describe("AdvancedSearchResultTable.vue", () => {
       wrapper = mountComponent(
         {},
         {
-          q: "testss",
+          q: "tests",
           operator: "_and",
           fields: `(operator=_not&registry=fairassist),(${secondOperator}&databasetype=knowledgebase)`,
         },
@@ -432,10 +432,7 @@ describe("AdvancedSearchResultTable.vue", () => {
         "advancedSearch/setEditAdvancedSearch",
         expected,
       );
-      expect(mockFetchAction).toHaveBeenCalledWith(
-        expect.any(Object),
-        "testss",
-      );
+      expect(mockFetchAction).toHaveBeenCalledWith(expect.any(Object), "tests");
     },
   );
 

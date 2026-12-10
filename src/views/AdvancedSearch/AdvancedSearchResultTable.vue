@@ -137,8 +137,7 @@
   </div>
 </template>
 <script>
-import { mapActions, mapGetters } from "vuex";
-
+import {mapActions, mapGetters} from "vuex";
 import SaveSearchButton from "@/components/Records/Search/SaveSearch/SaveSearchButton.vue";
 import RecordStatus from "@/components/Records/Shared/RecordStatus.vue";
 import TagChips from "@/components/Records/Shared/TagChips.vue";
@@ -177,20 +176,20 @@ export default {
     },
     sortData() {
       switch (this.sortBy) {
-      case "Name":
-        return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
-      case "Registry":
-        return [{ key: "registry", order: this.sortDesc ? "desc" : "asc" }];
-      case "Type":
-        return [{ key: "type", order: this.sortDesc ? "desc" : "asc" }];
-      case "Status":
-        return [{ key: "status", order: this.sortDesc ? "desc" : "asc" }];
-      case "Description":
-        return [
-          { key: "description", order: this.sortDesc ? "desc" : "asc" },
-        ];
-      default:
-        return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
+        case "Name":
+          return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
+        case "Registry":
+          return [{ key: "registry", order: this.sortDesc ? "desc" : "asc" }];
+        case "Type":
+          return [{ key: "type", order: this.sortDesc ? "desc" : "asc" }];
+        case "Status":
+          return [{ key: "status", order: this.sortDesc ? "desc" : "asc" }];
+        case "Description":
+          return [
+            { key: "description", order: this.sortDesc ? "desc" : "asc" },
+          ];
+        default:
+          return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
       }
     },
   },
@@ -222,20 +221,21 @@ export default {
 
           //Destructuring the fields string into valid setAdvancedSearch format to execute the query
           const searchFieldsArr = routeQuery["fields"]
-            .split(/^\((.*)\)$/) //removes only first and last parenthesis
+            .replace(/^\((.*)\)$/, "$1") //removes only first and last parenthesis and $1 means keep the captured content
+            .split(/\),\s*\(/) //Splits wherever it finds ),(, allowing optional spaces after the comma.
             .filter((item) => item); //Filter is used to remove empty string
           searchFieldsArr.forEach((item) => {
             const itemArr = item.split("&");
             let searchObj = {
-              operatorIdentifier: "",
+              operatorIdentifier: routeQuery["operator"],
               children: [],
             };
             itemArr.forEach((subItem) => {
               const paramValues = subItem.split("=");
               if (paramValues[0] === "operator") {
-                searchObj["operatorIdentifier"] = paramValues[1];
-              }
-              else {
+                searchObj["operatorIdentifier"] =
+                  paramValues[1] || routeQuery["operator"];
+              } else {
                 let advancedSearchParams = {
                   identifier: "",
                   value: [] || Boolean,
@@ -244,8 +244,7 @@ export default {
                 // For boolean/string values
                 if (paramValues[1] === "true" || paramValues[1] === "false") {
                   advancedSearchParams["value"] = paramValues[1];
-                }
-                else {
+                } else {
                   advancedSearchParams["value"] = paramValues[1].split("+");
                 }
                 searchObj["children"].push(advancedSearchParams);

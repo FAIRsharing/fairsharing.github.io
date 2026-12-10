@@ -26,6 +26,13 @@
             v-text="operator.name"
           />
         </select>
+        <p
+          v-if="props.currentOperator === '_not'"
+          class="mt-2 mb-0 text-body-2"
+          role="status"
+        >
+          Excludes records that match any filter in this group.
+        </p>
       </div>
     </template>
     <template #groupControl="props">

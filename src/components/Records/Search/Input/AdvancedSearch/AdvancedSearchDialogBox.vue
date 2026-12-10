@@ -267,13 +267,13 @@ export default {
      * and create URL by inserting array of objects into string
      */
     advancedSearchQueryString() {
-      console.log("this.getAdvancedSearch", this.getAdvancedSearch);
+      this.queryString = "";
       if (
         this.getAdvancedSearch["children"] &&
         this.getAdvancedSearch["children"].length
       ) {
-        this.getAdvancedSearch["children"].forEach((item) => {
-          this.queryString = "";
+        this.getAdvancedSearch["children"].forEach((item, index) => {
+          if (index > 0) this.queryString += ",";
           this.queryString += "(operator=";
           this.queryString += item["operatorIdentifier"];
           const mergedValues = uniqueValues(item["children"]);

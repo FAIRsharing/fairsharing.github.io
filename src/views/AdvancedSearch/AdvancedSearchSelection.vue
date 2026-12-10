@@ -61,8 +61,7 @@
   </v-card>
 </template>
 <script>
-import { mapGetters, mapState } from "vuex";
-
+import {mapGetters, mapState} from "vuex";
 import extraFilterChips from "@/data/extraFilterChips.json";
 import stringUtils from "@/utils/stringUtils";
 import AdvancedSearchButtons from "@/views/AdvancedSearch/AdvancedSearchButtons.vue";
@@ -119,8 +118,7 @@ export default {
         }
         if (value === false || value[0] === "false") {
           return "false";
-        }
-        else {
+        } else {
           refinedValues = value
             .map((item) => this.cleanString(item))
             .join(" OR ");
@@ -151,6 +149,7 @@ export default {
     printOperator(value) {
       if (value === "_and") return "And";
       else if (value === "_or") return "Or";
+      else if (value === "_not") return "Not";
     },
 
     /**

@@ -224,7 +224,7 @@ describe("Curator -> HiddenRecords.vue", () => {
       updateRecordStub.calledOnceWithExactly({
         id: "2669f95",
         token: 123,
-        record: { curator_id: "33" },
+        record: { curator_id: "33", skip_approval: true },
       }),
     ).toBe(true);
     expect(rows[0].get(".clickable").text()).toBe("Manolo");
@@ -246,11 +246,40 @@ describe("Curator -> HiddenRecords.vue", () => {
       updateRecordStub.calledOnceWithExactly({
         id: "2669f95",
         token: 123,
-        record: { curator_id: null },
+        record: { curator_id: null, skip_approval: true },
       }),
     ).toBe(true);
     expect(row.get(".clickable").text()).toBe("None");
   });
+
+  it.each([
+    [false, "33", "Luther", "33"],
+    [true, "33", "Luther", "33"],
+    [false, -1, "none", null],
+    [true, -1, "none", null],
+  ])(
+    "preserves approval=%s when assigning curator %s through the REST request",
+    async (isApproved, idUser, userName, curatorId) => {
+      wrapper.vm.hiddenRecords[0].isApproved = isApproved;
+      updateRecordStub.resetBehavior();
+      updateRecordStub.callThrough();
+      restStub.resolves({ data: { id: "2669f95" } });
+
+      await wrapper.vm.assignCurator("2669f95", idUser, userName);
+      await flushPromises();
+
+      expect(restStub.calledOnce).toBe(true);
+      const request = restStub.firstCall.args[0];
+      expect(request.method).toBe("put");
+      expect(request.data).toEqual({
+        fairsharing_record: { curator_id: curatorId, skip_approval: true },
+      });
+      expect(wrapper.vm.hiddenRecords[0].isApproved).toBe(isApproved);
+      expect(wrapper.vm.hiddenRecords[0].curator).toBe(
+        userName === "none" ? "None" : userName,
+      );
+    },
+  );
 
   it.each([
     [{ id: "22", username: "H. Pepa" }, "H. Pepa"],

@@ -7,7 +7,8 @@ import {
   VDataTableStub,
   VDialogStub,
   VIconStub,
-} from "../../../../../stubs";
+  VTooltipStub,
+} from "../../../../../stubs/index.js";
 
 const slotStub = { template: "<div><slot /></div>" };
 const tableStub = {
@@ -97,6 +98,7 @@ describe("ViewSavedSearchesTable.vue", () => {
         stubs: {
           VDataTable: tableStub,
           VIcon: VIconStub,
+          VTooltip: VTooltipStub,
           VDialog: VDialogStub,
           VCard: slotStub,
           VCardTitle: slotStub,
@@ -370,7 +372,18 @@ describe("ViewSavedSearchesTable.vue", () => {
     async (_, route, action) => {
       const wrapper = createWrapper({}, route);
       await wrapper.vm.$nextTick();
-      await wrapper.findComponent(VIconStub).trigger("click");
+      const icon = wrapper.findComponent(VIconStub);
+      expect(icon.text()).toBe(
+        action === "unlink" ? "fas fa-unlink" : "fas fa-trash",
+      );
+      const tooltip = wrapper.findComponent(VTooltipStub);
+      expect(tooltip.exists()).toBe(action === "unlink");
+      if (action === "unlink") {
+        expect(tooltip.attributes("text")).toBe(
+          "Unlink this user from the saved search",
+        );
+      }
+      await icon.trigger("click");
       expect(wrapper.vm.selectedItem.id).toBe(2);
       expect(wrapper.vm.modifyDialog).toBe(true);
       expect(wrapper.text()).toContain(`Are you sure you want to ${action}`);

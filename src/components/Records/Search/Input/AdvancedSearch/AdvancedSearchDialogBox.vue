@@ -131,7 +131,6 @@
 <script>
 import { isBoolean, isObject } from "lodash-es";
 import { mapActions, mapGetters } from "vuex";
-
 import TooltipComponent from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderComponents/UtilComponents/TooltipComponent.vue";
 import QueryBuilderView from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderView.vue";
 import { uniqueValues } from "@/utils/advancedSearchUtils";
@@ -269,12 +268,13 @@ export default {
      * and create URL by inserting array of objects into string
      */
     advancedSearchQueryString() {
+      this.queryString = "";
       if (
         this.getAdvancedSearch["children"] &&
         this.getAdvancedSearch["children"].length
       ) {
-        this.getAdvancedSearch["children"].forEach((item) => {
-          this.queryString = "";
+        this.getAdvancedSearch["children"].forEach((item, index) => {
+          if (index > 0) this.queryString += ",";
           this.queryString += "(operator=";
           this.queryString += item["operatorIdentifier"];
           const mergedValues = uniqueValues(item["children"]);
@@ -293,10 +293,12 @@ export default {
                 }
               });
 
-              this.queryString += valuesArr.join("+");
+              this.queryString += valuesArr
+                .map((value) => encodeURIComponent(value ?? ""))
+                .join("+");
             }
             else if (params["value"]) {
-              this.queryString += params["value"];
+              this.queryString += encodeURIComponent(params["value"]);
             }
           });
           this.queryString += ")";

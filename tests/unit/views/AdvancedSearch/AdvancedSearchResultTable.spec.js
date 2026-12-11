@@ -3,14 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createVuetify } from "vuetify";
 import { createStore } from "vuex";
 import {
-  VDataIteratorStub,
-  VBtnToggleStub,
-  VDataTableFooterStub,
-  VSlotStub,
   VBtnStub,
+  VBtnToggleStub,
+  VDataIteratorStub,
+  VDataTableFooterStub,
   VIconStub,
-  VTextFieldStub,
   VSelectStub,
+  VSlotStub,
+  VTextFieldStub,
 } from "../../../stubs/index.js";
 import AdvancedSearchResultTable from "@/views/AdvancedSearch/AdvancedSearchResultTable.vue";
 
@@ -396,6 +396,145 @@ describe("AdvancedSearchResultTable.vue", () => {
       expect(mockFetchAction).toHaveBeenCalledWith(expect.any(Object), q);
     },
   );
+
+  it.each([
+    ["C%2B%2B", "C++"],
+    ["Research%20%26%20Development", "Research & Development"],
+    ["a%3Db", "a=b"],
+    ["Alpha)%2C(Beta", "Alpha),(Beta"],
+    ["100%25%20ready", "100% ready"],
+    ["literal%252B", "literal%2B"],
+    ["caf%C3%A9%20%2F%20%E6%95%B0%E6%8D%AE", "café / 数据"],
+    ["100%", "100%"],
+    ["%ZZ", "%ZZ"],
+    ["%E0%A4%A", "%E0%A4%A"],
+    ["a=b", "a=b"],
+  ])(
+    "decodes the filter value %j once and tolerates legacy percent characters",
+    (encoded, value) => {
+      wrapper = mountComponent(
+        {},
+        {
+          operator: "_and",
+          fields: `(operator=_or&name=${encoded})`,
+        },
+      );
+      expect(store.commit).toHaveBeenCalledWith(
+        "advancedSearch/setAdvancedSearch",
+        {
+          operatorIdentifier: "_and",
+          children: [
+            {
+              operatorIdentifier: "_or",
+              children: [{ identifier: "name", value: [value] }],
+            },
+          ],
+        },
+      );
+    },
+  );
+
+  it("separates list delimiters before decoding literal plus signs and ampersands", () => {
+    wrapper = mountComponent(
+      {},
+      {
+        operator: "_and",
+        fields:
+          "(operator=_or&name=C%2B%2B+Research%20%26%20Development&isRecommended=true)",
+      },
+    );
+    expect(store.commit).toHaveBeenCalledWith(
+      "advancedSearch/setAdvancedSearch",
+      {
+        operatorIdentifier: "_and",
+        children: [
+          {
+            operatorIdentifier: "_or",
+            children: [
+              { identifier: "name", value: ["C++", "Research & Development"] },
+              { identifier: "isRecommended", value: "true" },
+            ],
+          },
+        ],
+      },
+    );
+  });
+
+  it.each(["operator=_and", "operator"])(
+    "parses comma-separated URL groups independently with %s in the second group",
+    (secondOperator) => {
+      wrapper = mountComponent(
+        {},
+        {
+          q: "tests",
+          operator: "_and",
+          fields: `(operator=_not&registry=fairassist),(${secondOperator}&databasetype=knowledgebase)`,
+        },
+      );
+      const expected = {
+        operatorIdentifier: "_and",
+        children: [
+          {
+            operatorIdentifier: "_not",
+            children: [{ identifier: "registry", value: ["fairassist"] }],
+          },
+          {
+            operatorIdentifier: "_and",
+            children: [
+              { identifier: "databasetype", value: ["knowledgebase"] },
+            ],
+          },
+        ],
+      };
+
+      expect(store.commit).toHaveBeenCalledWith(
+        "advancedSearch/setAdvancedSearch",
+        expected,
+      );
+      expect(store.commit).toHaveBeenCalledWith(
+        "advancedSearch/setEditAdvancedSearch",
+        expected,
+      );
+      expect(mockFetchAction).toHaveBeenCalledWith(expect.any(Object), "tests");
+    },
+  );
+
+  it("preserves list values and parentheses inside values across three URL groups", () => {
+    wrapper = mountComponent(
+      {},
+      {
+        operator: "_and",
+        fields:
+          "(operator=_not&registry=fairassist),(operator=_or&databasetype=knowledgebase+repository),(operator=_and&name=Example (database))",
+      },
+    );
+
+    expect(store.commit).toHaveBeenCalledWith(
+      "advancedSearch/setAdvancedSearch",
+      {
+        operatorIdentifier: "_and",
+        children: [
+          {
+            operatorIdentifier: "_not",
+            children: [{ identifier: "registry", value: ["fairassist"] }],
+          },
+          {
+            operatorIdentifier: "_or",
+            children: [
+              {
+                identifier: "databasetype",
+                value: ["knowledgebase", "repository"],
+              },
+            ],
+          },
+          {
+            operatorIdentifier: "_and",
+            children: [{ identifier: "name", value: ["Example (database)"] }],
+          },
+        ],
+      },
+    );
+  });
 
   it.each([
     { response: [{ id: 1, name: "Cached result" }] },

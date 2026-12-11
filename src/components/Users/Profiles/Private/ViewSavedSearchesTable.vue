@@ -58,19 +58,27 @@
         <!--User logged in and is on its public profile page-->
         <v-icon
           v-if="Number($route.params.id) === user().id"
+          size="small"
           @click="deleteItem(item)"
         >
-          mdi-delete
+          fas fa-trash
         </v-icon>
         <!--User is on any other user's public profile page-->
-        <v-icon
+        <v-tooltip
           v-else-if="$route.name === 'PublicProfile'"
-          @click="unlinkItem(item)"
+          location="top"
+          text="Unlink this user from the saved search"
         >
-          fas fa-unlink
-        </v-icon>
+          <template #activator="{ props }">
+            <v-icon size="small" v-bind="props" @click="unlinkItem(item)">
+              fas fa-unlink
+            </v-icon>
+          </template>
+        </v-tooltip>
         <!--User is on its account profile page-->
-        <v-icon v-else @click="deleteItem(item)"> mdi-delete </v-icon>
+        <v-icon v-else size="small" @click="deleteItem(item)">
+          fas fa-trash
+        </v-icon>
       </template>
       <template #no-data>
         <div>
@@ -88,13 +96,13 @@
         </v-card-title>
         <v-card-actions>
           <v-spacer />
-          <v-btn class="text-white" color="accent3" @click="closeDialog">
+          <v-btn color="accent3" variant="elevated" @click="closeDialog">
             Cancel
           </v-btn>
           <v-btn
             :loading="loading"
-            class="text-white"
             color="success"
+            variant="elevated"
             @click="deleteItemConfirm()"
           >
             OK
@@ -109,13 +117,13 @@
         </v-card-title>
         <v-card-actions>
           <v-spacer />
-          <v-btn class="text-white" color="accent3" @click="closeDialog">
+          <v-btn color="accent3" variant="elevated" @click="closeDialog">
             Cancel
           </v-btn>
           <v-btn
             :loading="loading"
-            class="text-white"
             color="success"
+            variant="elevated"
             @click="unlinkItemConfirm()"
           >
             OK
@@ -128,11 +136,8 @@
 </template>
 
 <script>
-import { mapActions, mapGetters, mapState } from "vuex";
-
+import {mapActions, mapGetters, mapState} from "vuex";
 import RESTClient from "@/lib/Client/RESTClient";
-// import advancedSearch from "@/store";
-// import saveSearch from "@/store";
 
 const restClient = new RESTClient();
 
@@ -187,7 +192,7 @@ export default {
       ];
       if (this.user().isLoggedIn) {
         headers.push({
-          text: "Actions",
+          title: "Actions",
           value: "actions",
           align: "center",
           sortable: false,
@@ -195,7 +200,7 @@ export default {
       }
       if (this.user().is_super_curator) {
         headers.splice(1, 0, {
-          text: "Additional User",
+          title: "Additional User",
           value: "additionalUser",
           align: "center",
           sortable: false,

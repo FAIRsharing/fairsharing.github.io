@@ -137,13 +137,22 @@
   </div>
 </template>
 <script>
-import { mapActions, mapGetters } from "vuex";
-
+import {mapActions, mapGetters} from "vuex";
 import SaveSearchButton from "@/components/Records/Search/SaveSearch/SaveSearchButton.vue";
 import RecordStatus from "@/components/Records/Shared/RecordStatus.vue";
 import TagChips from "@/components/Records/Shared/TagChips.vue";
 import recordsCardUtils from "@/utils/recordsCardUtils";
 import ErrorPage from "@/views/Errors/404.vue";
+
+const decodeFilterValue = (value) => {
+  try {
+    return decodeURIComponent(value);
+  }
+  catch {
+    // Older saved searches can contain literal or malformed percent escapes.
+    return value;
+  }
+};
 
 export default {
   name: "AdvancedSearchResultTable",
@@ -222,18 +231,23 @@ export default {
 
           //Destructuring the fields string into valid setAdvancedSearch format to execute the query
           const searchFieldsArr = routeQuery["fields"]
-            .split(/^\((.*)\)$/) //removes only first and last parenthesis
+            .replace(/^\((.*)\)$/, "$1") //removes only first and last parenthesis and $1 means keep the captured content
+            .split(/\),\s*\(/) //Splits wherever it finds ),(, allowing optional spaces after the comma.
             .filter((item) => item); //Filter is used to remove empty string
           searchFieldsArr.forEach((item) => {
             const itemArr = item.split("&");
             let searchObj = {
-              operatorIdentifier: "",
+              operatorIdentifier: routeQuery["operator"],
               children: [],
             };
             itemArr.forEach((subItem) => {
-              const paramValues = subItem.split("=");
+              const separator = subItem.indexOf("=");
+              const paramValues = separator === -1
+                ? [subItem, ""]
+                : [subItem.slice(0, separator), subItem.slice(separator + 1)];
               if (paramValues[0] === "operator") {
-                searchObj["operatorIdentifier"] = paramValues[1];
+                searchObj["operatorIdentifier"] =
+                  paramValues[1] || routeQuery["operator"];
               }
               else {
                 let advancedSearchParams = {
@@ -246,7 +260,9 @@ export default {
                   advancedSearchParams["value"] = paramValues[1];
                 }
                 else {
-                  advancedSearchParams["value"] = paramValues[1].split("+");
+                  advancedSearchParams["value"] = paramValues[1]
+                    .split("+")
+                    .map(decodeFilterValue);
                 }
                 searchObj["children"].push(advancedSearchParams);
               }

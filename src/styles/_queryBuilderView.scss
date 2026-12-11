@@ -215,7 +215,7 @@
       border-radius: 4px 4px 0 0;
       .tooltiptext {
         &:after {
-          content: "Connect each group of rules with either 'AND' or 'OR'";
+          content: "Connect each group of rules with either 'AND' or 'OR' or 'NOT'";
         }
       }
     }
@@ -244,7 +244,7 @@
 
       .tooltiptext {
         &:after {
-          content: "Connect the rules inside this group with either 'AND' or 'OR'";
+          content: "Connect the rules inside this group with either 'AND' or 'OR' or 'NOT'";
         }
       }
 

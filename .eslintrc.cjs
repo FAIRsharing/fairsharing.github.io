@@ -5,7 +5,7 @@ module.exports = {
     es2022: true,
   },
   extends: [
-    "plugin:vue/vue3-recommended",
+    "plugin:vue/recommended",
     "eslint:recommended",
     "plugin:vue/base",
     "plugin:vuetify/base",
@@ -78,11 +78,18 @@ module.exports = {
   },
   overrides: [
     {
+      files: ["src/**/*.vue"],
+      env: {
+        browser: true,
+      },
+    },
+    {
       files: [
         "**/__tests__/*.{j,t}s?(x)",
         "**/tests/unit/**/*.spec.{j,t}s?(x)",
       ],
       env: {
+        browser: true,
         // jest: true
         // vitest: true,
       },

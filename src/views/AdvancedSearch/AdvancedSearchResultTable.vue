@@ -144,6 +144,16 @@ import TagChips from "@/components/Records/Shared/TagChips.vue";
 import recordsCardUtils from "@/utils/recordsCardUtils";
 import ErrorPage from "@/views/Errors/404.vue";
 
+const decodeFilterValue = (value) => {
+  try {
+    return decodeURIComponent(value);
+  }
+  catch {
+    // Older saved searches can contain literal or malformed percent escapes.
+    return value;
+  }
+};
+
 export default {
   name: "AdvancedSearchResultTable",
   components: { RecordStatus, ErrorPage, TagChips, SaveSearchButton },
@@ -176,20 +186,20 @@ export default {
     },
     sortData() {
       switch (this.sortBy) {
-        case "Name":
-          return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
-        case "Registry":
-          return [{ key: "registry", order: this.sortDesc ? "desc" : "asc" }];
-        case "Type":
-          return [{ key: "type", order: this.sortDesc ? "desc" : "asc" }];
-        case "Status":
-          return [{ key: "status", order: this.sortDesc ? "desc" : "asc" }];
-        case "Description":
-          return [
-            { key: "description", order: this.sortDesc ? "desc" : "asc" },
-          ];
-        default:
-          return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
+      case "Name":
+        return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
+      case "Registry":
+        return [{ key: "registry", order: this.sortDesc ? "desc" : "asc" }];
+      case "Type":
+        return [{ key: "type", order: this.sortDesc ? "desc" : "asc" }];
+      case "Status":
+        return [{ key: "status", order: this.sortDesc ? "desc" : "asc" }];
+      case "Description":
+        return [
+          { key: "description", order: this.sortDesc ? "desc" : "asc" },
+        ];
+      default:
+        return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
       }
     },
   },
@@ -231,11 +241,15 @@ export default {
               children: [],
             };
             itemArr.forEach((subItem) => {
-              const paramValues = subItem.split("=");
+              const separator = subItem.indexOf("=");
+              const paramValues = separator === -1
+                ? [subItem, ""]
+                : [subItem.slice(0, separator), subItem.slice(separator + 1)];
               if (paramValues[0] === "operator") {
                 searchObj["operatorIdentifier"] =
                   paramValues[1] || routeQuery["operator"];
-              } else {
+              }
+              else {
                 let advancedSearchParams = {
                   identifier: "",
                   value: [] || Boolean,
@@ -244,8 +258,11 @@ export default {
                 // For boolean/string values
                 if (paramValues[1] === "true" || paramValues[1] === "false") {
                   advancedSearchParams["value"] = paramValues[1];
-                } else {
-                  advancedSearchParams["value"] = paramValues[1].split("+");
+                }
+                else {
+                  advancedSearchParams["value"] = paramValues[1]
+                    .split("+")
+                    .map(decodeFilterValue);
                 }
                 searchObj["children"].push(advancedSearchParams);
               }

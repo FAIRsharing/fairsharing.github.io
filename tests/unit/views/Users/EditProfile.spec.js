@@ -13,15 +13,17 @@ import userStore from "@/store/users";
 import * as generalUtils from "@/utils/generalUtils";
 import EditProfile from "@/views/Users/EditProfile.vue";
 
-import { VAutocompleteStub } from "../../../stubs/VAutocompleteStub.js";
-import { VBtnStub } from "../../../stubs/VBtnStub.js";
-import { VCheckBoxStub } from "../../../stubs/VCheckBoxStub.js";
-import { VFileInputStub } from "../../../stubs/VFileInputStub.js";
-import { VFormStub } from "../../../stubs/VFormStub.js";
-import { VIconStub } from "../../../stubs/VIconStub.js";
-import { VSelectStub } from "../../../stubs/VSelectStub.js";
-import { VTextFieldStub } from "../../../stubs/VTextFieldStub.js";
-import { VTooltipStub } from "../../../stubs/VTooltipStub.js";
+import {
+  VAutocompleteStub,
+  VBtnStub,
+  VCheckBoxStub,
+  VFileInputStub,
+  VFormStub,
+  VIconStub,
+  VSelectStub,
+  VTextFieldStub,
+  VTooltipStub,
+} from "../../../stubs/index.js";
 
 userStore.state.user = function () {
   return {
@@ -65,6 +67,45 @@ let $store = new Vuex.Store({
 describe("EditPrivateProfile.vue", () => {
   let wrapper, graphStub, profilesStub, userStub;
   let originalUserFn;
+
+  const mountEditor = () =>
+    shallowMount(EditProfile, {
+      mocks: { $store, $router },
+      global: {
+        stubs: {
+          VAutocomplete: {
+            ...VAutocompleteStub,
+            // This view uses the legacy item/selection slot shape.
+            template: `
+              <div>
+                <slot name="prepend" />
+                <template v-for="item in safeItems" :key="item.id">
+                  <slot name="item" :item="item" />
+                </template>
+                <template v-for="item in (Array.isArray(modelValue) ? modelValue : [])" :key="item.id">
+                  <slot name="selection" :item="item" />
+                </template>
+                <select :aria-label="label" :value="selectedValue" @change="handleChange">
+                  <option value="">Select an option</option>
+                  <option v-for="(item, index) in safeItems" :key="item.id || item"
+                    :value="returnObject || multiple ? index : item[itemValue]">
+                    {{ item[itemTitle] }}
+                  </option>
+                </select>
+              </div>
+            `,
+          },
+          VBtn: VBtnStub,
+          VCheckbox: VCheckBoxStub,
+          VFileInput: VFileInputStub,
+          VForm: VFormStub,
+          VIcon: VIconStub,
+          VSelect: VSelectStub,
+          VTextField: VTextFieldStub,
+          VTooltip: VTooltipStub,
+        },
+      },
+    });
 
   beforeAll(() => {
     originalUserFn = userStore.state.user;
@@ -112,43 +153,7 @@ describe("EditPrivateProfile.vue", () => {
     });
     $store.commit("users/clearMessages");
     $router.push.mockClear();
-    wrapper = await shallowMount(EditProfile, {
-      mocks: { $store, $router },
-      global: {
-        stubs: {
-          VAutocomplete: {
-            ...VAutocompleteStub,
-            // This view uses the legacy item/selection slot shape.
-            template: `
-              <div>
-                <slot name="prepend" />
-                <template v-for="item in safeItems" :key="item.id">
-                  <slot name="item" :item="item" />
-                </template>
-                <template v-for="item in (Array.isArray(modelValue) ? modelValue : [])" :key="item.id">
-                  <slot name="selection" :item="item" />
-                </template>
-                <select :aria-label="label" :value="selectedValue" @change="handleChange">
-                  <option value="">Select an option</option>
-                  <option v-for="(item, index) in safeItems" :key="item.id || item"
-                    :value="returnObject || multiple ? index : item[itemValue]">
-                    {{ item[itemTitle] }}
-                  </option>
-                </select>
-              </div>
-            `,
-          },
-          VBtn: VBtnStub,
-          VCheckbox: VCheckBoxStub,
-          VFileInput: VFileInputStub,
-          VForm: VFormStub,
-          VIcon: VIconStub,
-          VSelect: VSelectStub,
-          VTextField: VTextFieldStub,
-          VTooltip: VTooltipStub,
-        },
-      },
-    });
+    wrapper = mountEditor();
     await flushPromises();
   });
 
@@ -604,4 +609,20 @@ describe("EditPrivateProfile.vue", () => {
       wrapper.findAllComponents({ name: "VChip" }).map((item) => item.text()),
     ).toEqual(["Antarctica"]);
   });
+
+  it.each([false, true])(
+    "clears a stale update alert when entering the private editor (error=%s)",
+    async (error) => {
+      wrapper.unmount();
+      $store.commit(error ? "users/setError" : "users/setMessage", {
+        field: "updateProfile",
+        message: "Message from a previously edited profile",
+      });
+      wrapper = mountEditor();
+      expect(wrapper.vm.messages().updateProfile.message).toBeNull();
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "VAlert" }).exists()).toBe(false);
+      expect(wrapper.find("form").exists()).toBe(true);
+    },
+  );
 });

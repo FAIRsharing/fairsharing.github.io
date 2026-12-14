@@ -19,10 +19,9 @@
       <li
         v-for="(bulletPoint, index) in TermsOfUse.bullet_points"
         :key="index"
+        v-safe-html="bulletPoint"
         class="mb-4"
-      >
-        {{ bulletPoint }}
-      </li>
+      />
     </ul>
 
     <!--  contact points  -->

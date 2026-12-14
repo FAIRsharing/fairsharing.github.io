@@ -1,6 +1,5 @@
 import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import { isBoolean, isObject } from "lodash-es";
-
 import GraphClient from "@/lib/GraphClient/GraphClient.js";
 import advancedQuery from "@/lib/GraphClient/queries/getAdvancedSearch.json";
 import { uniqueValues } from "@/utils/advancedSearchUtils";
@@ -19,14 +18,17 @@ const state = {
   advancedSearchResponse: [],
   loadingStatus: false,
   errorStatus: false,
+  errorDetails: null,
   editDialogStatus: false,
   advancedSearchDialogStatus: false,
 };
 
 const actions = {
-  async fetchAdvancedSearchResults({ commit }, advancedSearchTerm) {
+  async fetchAdvancedSearchResults({ commit, state }, advancedSearchTerm) {
     state.advancedSearchQuery["fields"] = [];
     commit("setLoadingStatus", true);
+    commit("setError", false);
+    commit("setErrorDetails", null);
     state.advancedSearchQuery["operator"] =
       state.advancedSearch["operatorIdentifier"];
     /* istanbul ignore next */
@@ -137,21 +139,35 @@ const actions = {
     }
 
     try {
-      let response = await CLIENT.executeQuery(ADVANCED_TAGS);
-      commit("setAdvancedSearchResponse", response["advancedSearch"]);
-      if (!response["error"]) {
-        commit("setError", false);
-        commit("setAdvancedSearchResponse", response["advancedSearch"]);
+      const response = await CLIENT.executeQuery(ADVANCED_TAGS);
+      if (
+        response?.error ||
+        response?.errors?.length ||
+        !Array.isArray(response?.advancedSearch)
+      ) {
+        commit("setAdvancedSearchResponse", []);
+        commit("setError", true);
       }
       else {
-        commit("setError", true);
+        commit("setAdvancedSearchResponse", response.advancedSearch);
       }
     }
     catch (error) {
-      /* istanbul ignore next */
+      commit("setErrorDetails", {
+        status: error.response?.status ?? null,
+        code: error.code ?? null,
+      });
+      console.error("Advanced search failed:", {
+        status: error.response?.status ?? null,
+        code: error.code ?? null,
+        message: error.message,
+      });
+      commit("setAdvancedSearchResponse", []);
       commit("setError", true);
     }
-    commit("setLoadingStatus", false);
+    finally {
+      commit("setLoadingStatus", false);
+    }
   },
 
   resetAdvancedSearchResponse({ commit }) {
@@ -183,9 +199,15 @@ const mutations = {
       fields: [],
     };
     state.advancedSearchResponse = [];
+    state.errorStatus = false;
+    state.errorDetails = null;
+    state.loadingStatus = false;
   },
   setError(state, errorStatus) {
     state.errorStatus = errorStatus;
+  },
+  setErrorDetails(state, errorDetails) {
+    state.errorDetails = errorDetails;
   },
   setAdvancedSearchQuery(state, advancedSearchQuery) {
     state.advancedSearchQuery = {
@@ -221,6 +243,9 @@ const getters = {
   },
   getErrorStatus(state) {
     return state.errorStatus;
+  },
+  getErrorDetails(state) {
+    return state.errorDetails;
   },
   getAdvancedSearchQuery(state) {
     return state.advancedSearchQuery;

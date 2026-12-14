@@ -1,6 +1,18 @@
 <template>
-  <div v-if="getErrorStatus" class="pa-0" fluid>
-    <ErrorPage />
+  <div v-if="getErrorStatus" class="pa-5" fluid>
+    <v-alert role="alert" type="error" variant="tonal">
+      {{ searchErrorMessage }}
+      <div class="mt-3">
+        <v-btn
+          :disabled="getLoadingStatus"
+          :loading="getLoadingStatus"
+          color="primary"
+          @click="retrySearch"
+        >
+          Retry
+        </v-btn>
+      </div>
+    </v-alert>
   </div>
   <div v-else class="pa-5 mb-15">
     <div
@@ -137,18 +149,16 @@
   </div>
 </template>
 <script>
-import {mapActions, mapGetters} from "vuex";
+import { mapActions, mapGetters } from "vuex";
 import SaveSearchButton from "@/components/Records/Search/SaveSearch/SaveSearchButton.vue";
 import RecordStatus from "@/components/Records/Shared/RecordStatus.vue";
 import TagChips from "@/components/Records/Shared/TagChips.vue";
 import recordsCardUtils from "@/utils/recordsCardUtils";
-import ErrorPage from "@/views/Errors/404.vue";
 
 const decodeFilterValue = (value) => {
   try {
     return decodeURIComponent(value);
-  }
-  catch {
+  } catch {
     // Older saved searches can contain literal or malformed percent escapes.
     return value;
   }
@@ -156,7 +166,7 @@ const decodeFilterValue = (value) => {
 
 export default {
   name: "AdvancedSearchResultTable",
-  components: { RecordStatus, ErrorPage, TagChips, SaveSearchButton },
+  components: { RecordStatus, TagChips, SaveSearchButton },
   mixins: [recordsCardUtils],
   data() {
     return {
@@ -175,8 +185,39 @@ export default {
       "getAdvancedSearchResponse",
       "getLoadingStatus",
       "getErrorStatus",
+      "getErrorDetails",
       "getAdvancedSearchQuery",
+      "getAdvancedSearchText",
     ]),
+    /**
+     * Returns the error message based on the error status and code.
+     * @returns {string} The error message.
+     */
+    searchErrorMessage() {
+      const { status, code } = this.getErrorDetails || {};
+      const messages = {
+        400: "The search request could not be processed. Check your filters and try again.",
+        401: "Your session has expired. Please sign in and try again.",
+        403: "You do not have permission to perform this search.",
+        404: "The search service could not be found. Please try again later.",
+        408: "The search request timed out. Please try again.",
+        429: "Too many search requests. Please wait a moment and try again.",
+        503: "The search service is temporarily unavailable. Please try again later.",
+        504: "The search request timed out. Please try again.",
+      };
+      if (messages[status]) return messages[status];
+      if (status >= 500) {
+        return "The search service encountered a server error. Please try again later.";
+      }
+      if (!status && code === "ERR_NETWORK") {
+        return "Unable to connect to the search service. Check your connection and try again.";
+      }
+      if (!status && ["ECONNABORTED", "ETIMEDOUT"].includes(code)) {
+        return "The search request timed out. Please try again.";
+      }
+      return "Unable to load search results. Please try again.";
+    },
+
     // When there is no data in the table, hide pagination
     noPagination() {
       return (
@@ -184,22 +225,27 @@ export default {
         !this.getAdvancedSearchResponse.length
       );
     },
+
+    /**
+     * Returns the sorting configuration based on the selected sortBy option.
+     * @returns {Array} An array containing the sorting configuration.
+     */
     sortData() {
       switch (this.sortBy) {
-      case "Name":
-        return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
-      case "Registry":
-        return [{ key: "registry", order: this.sortDesc ? "desc" : "asc" }];
-      case "Type":
-        return [{ key: "type", order: this.sortDesc ? "desc" : "asc" }];
-      case "Status":
-        return [{ key: "status", order: this.sortDesc ? "desc" : "asc" }];
-      case "Description":
-        return [
-          { key: "description", order: this.sortDesc ? "desc" : "asc" },
-        ];
-      default:
-        return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
+        case "Name":
+          return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
+        case "Registry":
+          return [{ key: "registry", order: this.sortDesc ? "desc" : "asc" }];
+        case "Type":
+          return [{ key: "type", order: this.sortDesc ? "desc" : "asc" }];
+        case "Status":
+          return [{ key: "status", order: this.sortDesc ? "desc" : "asc" }];
+        case "Description":
+          return [
+            { key: "description", order: this.sortDesc ? "desc" : "asc" },
+          ];
+        default:
+          return [{ key: "name", order: this.sortDesc ? "desc" : "asc" }];
       }
     },
   },
@@ -208,6 +254,11 @@ export default {
   },
   methods: {
     ...mapActions("advancedSearch", ["fetchAdvancedSearchResults"]),
+    retrySearch() {
+      if (!this.getLoadingStatus) {
+        return this.fetchAdvancedSearchResults(this.getAdvancedSearchText);
+      }
+    },
     /**
      * Fetch query from URL and display advancedSearch Result
      */
@@ -242,14 +293,14 @@ export default {
             };
             itemArr.forEach((subItem) => {
               const separator = subItem.indexOf("=");
-              const paramValues = separator === -1
-                ? [subItem, ""]
-                : [subItem.slice(0, separator), subItem.slice(separator + 1)];
+              const paramValues =
+                separator === -1
+                  ? [subItem, ""]
+                  : [subItem.slice(0, separator), subItem.slice(separator + 1)];
               if (paramValues[0] === "operator") {
                 searchObj["operatorIdentifier"] =
                   paramValues[1] || routeQuery["operator"];
-              }
-              else {
+              } else {
                 let advancedSearchParams = {
                   identifier: "",
                   value: [] || Boolean,
@@ -258,8 +309,7 @@ export default {
                 // For boolean/string values
                 if (paramValues[1] === "true" || paramValues[1] === "false") {
                   advancedSearchParams["value"] = paramValues[1];
-                }
-                else {
+                } else {
                   advancedSearchParams["value"] = paramValues[1]
                     .split("+")
                     .map(decodeFilterValue);

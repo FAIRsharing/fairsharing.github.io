@@ -307,6 +307,24 @@ describe("ViewSavedSearchesTable.vue", () => {
     expect(wrapper.find('[data-column="additionalUser"]').exists()).toBe(false);
   });
 
+  it("loads the creator profile when its link is clicked", async () => {
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+    const wrapper = createWrapper();
+    await wrapper.vm.$nextTick();
+    await wrapper.get('[data-column="creator"] a[href="/users/1"]').trigger("click");
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/users/1");
+  });
+
+  it("loads the selected additional user's profile when its link is clicked", async () => {
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+    const wrapper = createWrapper({ is_super_curator: true });
+    await wrapper.vm.$nextTick();
+    const link = wrapper.get('[data-column="additionalUser"] a[href="/users/2"]');
+    expect(link.text()).toBe("user2");
+    await link.trigger("click");
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/users/2");
+  });
+
   it("renders additional users for super curators and hides actions for logged-out visitors", async () => {
     const curator = createWrapper({ is_super_curator: true });
     await curator.vm.$nextTick();

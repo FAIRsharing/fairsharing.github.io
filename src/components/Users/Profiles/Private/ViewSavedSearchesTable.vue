@@ -10,14 +10,19 @@
       mobile-breakpoint="960"
     >
       <template #[`item.creator`]="{ item }">
-        <a :href="`/users/${item.creator['id']}`"
-          >{{ item.creator["username"] }}
+        <a
+          :href="`/users/${item.creator['id']}`"
+          @click.prevent="navigateTo(`/users/${item.creator.id}`)"
+        >{{ item.creator["username"] }}
         </a>
       </template>
       <template #[`item.additionalUser`]="{ item }">
         <ul class="pl-0">
           <li v-for="user in additionalUsers(item)" :key="user.id" class="mb-2">
-            <a :href="`/users/${user['id']}`">{{ user["username"] }} </a>
+            <a
+              :href="`/users/${user['id']}`"
+              @click.prevent="navigateTo(`/users/${user.id}`)"
+            >{{ user["username"] }} </a>
           </li>
         </ul>
       </template>
@@ -138,11 +143,13 @@
 <script>
 import {mapActions, mapGetters, mapState} from "vuex";
 import RESTClient from "@/lib/Client/RESTClient";
+import generalUtils from "@/utils/generalUtils";
 
 const restClient = new RESTClient();
 
 export default {
   name: "ViewSavedSearchesTable",
+  mixins: [generalUtils],
   props: {
     createdSearches: { type: Array, default: null },
     savedSearches: { type: Array, default: null },

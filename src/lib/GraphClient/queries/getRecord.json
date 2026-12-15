@@ -152,6 +152,10 @@
           "fields": ["id", "username"]
         }
       ]
+    },
+    {
+      "name": "latestFairTestResults",
+      "fields": ["id", "results"]
     }
   ]
 }

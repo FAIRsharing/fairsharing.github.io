@@ -6,6 +6,8 @@
     "name",
     "createdAt",
     "type",
+    "isApproved",
+    "isComplete",
     {
       "name": "creator",
       "fields": ["id", "username"]

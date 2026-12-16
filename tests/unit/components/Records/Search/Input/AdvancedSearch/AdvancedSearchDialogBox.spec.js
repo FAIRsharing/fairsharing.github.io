@@ -1,19 +1,19 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { flushPromises, shallowMount } from "@vue/test-utils";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {flushPromises, shallowMount} from "@vue/test-utils";
 import AdvancedSearchDialogBox from "@/components/Records/Search/Input/AdvancedSearch/AdvancedSearchDialogBox.vue";
 import AdvancedSearchResultTable from "@/views/AdvancedSearch/AdvancedSearchResultTable.vue";
-import { parseQuery, stringifyQuery } from "vue-router";
-import { createStore } from "vuex";
-import { reactive } from "vue";
+import {parseQuery, stringifyQuery} from "vue-router";
+import {createStore} from "vuex";
+import {reactive} from "vue";
 import {
-  VSlotStub,
-  VDialogStub,
   VBtnStub,
+  VDialogStub,
   VIconStub,
-  VTextFieldStub,
+  VOverlayStub,
   VRouterLinkStub,
+  VSlotStub,
+  VTextFieldStub,
 } from "../../../../../../stubs/index.js";
-
 // 1. Hoist our spies so they safely bypass the ES module rules
 const { mockCommit, mockUniqueValues, mockRouterPush, mockFetchSearchResults } =
   vi.hoisted(() => {
@@ -115,6 +115,9 @@ describe("AdvancedSearchDialogBox.vue", () => {
           "router-link": VRouterLinkStub,
           VRow: VSlotStub,
           VDialog: VDialogStub,
+          VFadeTransition: VSlotStub,
+          VOverlay: VOverlayStub,
+          Loaders: true,
           VCard: VSlotStub,
           VBtn: VBtnStub,
           VIcon: VIconStub,
@@ -138,6 +141,8 @@ describe("AdvancedSearchDialogBox.vue", () => {
     vi.clearAllMocks();
     wrappers = [];
     mockUniqueValues.mockReset().mockImplementation((arr) => arr);
+    mockRouterPush.mockReset();
+    mockFetchSearchResults.mockReset();
   });
 
   describe("Lifecycle Hooks (mounted)", () => {
@@ -211,7 +216,7 @@ describe("AdvancedSearchDialogBox.vue", () => {
       expect(wrapper.vm.updatedAdvancedSearchText).toBe("New search value");
     });
 
-    it("goToAdvancedSearch() dispatches action, emits event, and navigates", () => {
+    it("goToAdvancedSearch() dispatches action, emits event, and navigates", async () => {
       const mockQueryBuilderState = {
         operatorIdentifier: "_and",
         children: [
@@ -232,7 +237,7 @@ describe("AdvancedSearchDialogBox.vue", () => {
       ]);
 
       wrapper.vm.updatedAdvancedSearchText = "my-search";
-      wrapper.vm.goToAdvancedSearch();
+      await wrapper.vm.goToAdvancedSearch();
 
       expect(mockFetchSearchResults).toHaveBeenCalledWith(
         expect.anything(),
@@ -468,6 +473,9 @@ describe("AdvancedSearchDialogBox.vue", () => {
   );
 
   it("submits a valid query from Proceed using the fallback search term", async () => {
+    let finishSearch, finishNavigation;
+    mockFetchSearchResults.mockImplementationOnce(() => new Promise((resolve) => { finishSearch = resolve; }));
+    mockRouterPush.mockImplementationOnce(() => new Promise((resolve) => { finishNavigation = resolve; }));
     const query = {
       operatorIdentifier: "AND",
       children: [
@@ -495,6 +503,22 @@ describe("AdvancedSearchDialogBox.vue", () => {
       .findAll("button")
       .find((b) => b.text() === "Proceed")
       .trigger("click");
+    const proceed = wrapper.findAllComponents(VBtnStub).find((button) => button.text() === "Proceed");
+    expect(proceed.props("loading")).toBe(true);
+    expect(proceed.props("disabled")).toBe(true);
+    expect(wrapper.vm.dialog).toBe(true);
+    expect(wrapper.findAllComponents(VOverlayStub)).toHaveLength(1);
+    expect(mockRouterPush).not.toHaveBeenCalled();
+    await wrapper.vm.goToAdvancedSearch();
+    expect(mockFetchSearchResults).toHaveBeenCalledTimes(1);
+    finishSearch();
+    await flushPromises();
+    expect(wrapper.vm.dialog).toBe(true);
+    expect(proceed.props("loading")).toBe(true);
+    finishNavigation();
+    await flushPromises();
+    expect(wrapper.vm.isSubmitting).toBe(false);
+    expect(wrapper.findComponent(VOverlayStub).exists()).toBe(false);
     expect(mockFetchSearchResults).toHaveBeenCalledWith(
       expect.anything(),
       "Fallback term",
@@ -508,6 +532,17 @@ describe("AdvancedSearchDialogBox.vue", () => {
     });
     expect(wrapper.emitted("clearSearchField")).toEqual([[true]]);
     expect(wrapper.vm.dialog).toBe(false);
+  });
+
+  it("resets the loader and keeps the dialog open when submission fails", async () => {
+    mockFetchSearchResults.mockRejectedValueOnce(new Error("Unavailable"));
+    wrapper = createWrapper();
+    await wrapper.setData({ dialog: true });
+    await expect(wrapper.vm.goToAdvancedSearch()).rejects.toThrow("Unavailable");
+    expect(wrapper.vm.dialog).toBe(true);
+    expect(wrapper.vm.isSubmitting).toBe(false);
+    expect(wrapper.findComponent(VOverlayStub).exists()).toBe(false);
+    expect(mockRouterPush).not.toHaveBeenCalled();
   });
 
   it("serializes array objects, primitive arrays and scalar query values", () => {
@@ -566,7 +601,7 @@ describe("AdvancedSearchDialogBox.vue", () => {
     },
   );
 
-  it("round-trips object and primitive list values through URL generation, Vue Router and result parsing", () => {
+  it("round-trips object and primitive list values through URL generation, Vue Router and result parsing", async () => {
     const values = [
       "C++",
       "Research & Development",
@@ -599,7 +634,7 @@ describe("AdvancedSearchDialogBox.vue", () => {
         ],
       },
     });
-    wrapper.vm.goToAdvancedSearch();
+    await wrapper.vm.goToAdvancedSearch();
     const generatedQuery = mockRouterPush.mock.calls[0][0].query;
     expect(generatedQuery.fields).toBe(
       "(operator=_not&registry=fairassist),(operator=_or&name=C%2B%2B+Research%20%26%20Development+a%3Db+Alpha)%2C(Beta+literal%252B+caf%C3%A9%20%2F%20%E6%95%B0%E6%8D%AE)",
@@ -640,7 +675,7 @@ describe("AdvancedSearchDialogBox.vue", () => {
 
   it.each(["sasdasd", ""])(
     "preserves all filter groups when navigating with search text %j",
-    (text) => {
+    async (text) => {
       const groups = [
         {
           operatorIdentifier: "_not",
@@ -664,7 +699,7 @@ describe("AdvancedSearchDialogBox.vue", () => {
         },
       });
 
-      wrapper.vm.goToAdvancedSearch();
+      await wrapper.vm.goToAdvancedSearch();
 
       expect(mockRouterPush).toHaveBeenCalledWith({
         name: "AdvancedSearchResult",

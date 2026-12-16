@@ -1,5 +1,18 @@
 <template>
   <v-row justify="center">
+    <v-fade-transition v-if="isSubmitting">
+      <div>
+        <v-overlay
+          :absolute="false"
+          :model-value="isSubmitting"
+          :opacity="0.8"
+          class="align-center justify-center"
+          persistent
+        >
+          <Loaders />
+        </v-overlay>
+      </div>
+    </v-fade-transition>
     <v-dialog
       :model-value="dialog"
       :retain-focus="false"
@@ -104,7 +117,8 @@
             :class="{
               'mb-3': $vuetify.display.smAndDown,
             }"
-            :disabled="isContinue"
+            :disabled="isContinue || isSubmitting"
+            :loading="isSubmitting"
             :width="$vuetify.display.smAndDown ? '100%' : '250'"
             class="text-white order-md-2 bg-green"
             elevation="2"
@@ -129,15 +143,17 @@
 </template>
 
 <script>
-import { isBoolean, isObject } from "lodash-es";
-import { mapActions, mapGetters } from "vuex";
-import TooltipComponent from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderComponents/UtilComponents/TooltipComponent.vue";
+import {isBoolean, isObject} from "lodash-es";
+import {mapActions, mapGetters} from "vuex";
+import TooltipComponent
+  from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderComponents/UtilComponents/TooltipComponent.vue";
 import QueryBuilderView from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderView.vue";
-import { uniqueValues } from "@/utils/advancedSearchUtils";
+import {uniqueValues} from "@/utils/advancedSearchUtils";
+import Loaders from "@/components/Navigation/Loaders";
 
 export default {
   name: "AdvancedSearchDialogBox",
-  components: { QueryBuilderView, TooltipComponent },
+  components: { Loaders, QueryBuilderView, TooltipComponent },
   props: {
     advancedSearchTerm: {
       default: "",
@@ -148,6 +164,7 @@ export default {
   data: () => {
     return {
       dialog: false,
+      isSubmitting: false,
       updatedAdvancedSearchText: "",
       toolTipText:
         "Text will be searched against record fields such as name, abbreviation, description, tags, etc. Then, the results of that search will be filtered by the filters you have specified below.",
@@ -247,20 +264,21 @@ export default {
      * Method called on the click of the proceed button
      * in dialog box
      */
-    goToAdvancedSearch() {
-      if (this.updatedAdvancedSearchText) {
-        this.fetchAdvancedSearchResults(this.updatedAdvancedSearchText);
+    async goToAdvancedSearch() {
+      if (this.isSubmitting) return;
+      this.isSubmitting = true;
+      try {
+        await this.fetchAdvancedSearchResults(
+          this.updatedAdvancedSearchText || this.advancedSearchTerm,
+        );
+        this.advancedSearchQueryString();
+        await this.advancedSearchNavigation(this.queryString);
+        this.$emit("clearSearchField", true);
+        this.closeDialog();
       }
-      else {
-        this.fetchAdvancedSearchResults(this.advancedSearchTerm);
+      finally {
+        this.isSubmitting = false;
       }
-
-      //Clear search text field flag
-      this.$emit("clearSearchField", true);
-
-      this.advancedSearchQueryString();
-      this.advancedSearchNavigation(this.queryString);
-      this.closeDialog();
     },
 
     /**
@@ -314,13 +332,13 @@ export default {
       //When not on advancedSearch page
       if (this.$route.path !== "/advancedsearch") {
         if (this.getAdvancedSearchText) {
-          this.$router.push({
+          return this.$router.push({
             name: "AdvancedSearchResult",
             query: this.isAdvancedSearchTerm(queryString),
           });
         }
         else {
-          this.$router.push({
+          return this.$router.push({
             name: "AdvancedSearchResult",
             query: this.noAdvancedSearchTerm(queryString),
           });
@@ -329,12 +347,12 @@ export default {
       //When on advancedSearch page
       else {
         if (this.getAdvancedSearchText) {
-          this.$router.push({
+          return this.$router.push({
             query: this.isAdvancedSearchTerm(queryString),
           });
         }
         else {
-          this.$router.push({
+          return this.$router.push({
             query: this.noAdvancedSearchTerm(queryString),
           });
         }

@@ -24,10 +24,16 @@
       class="ma-2 selectionWrapper d-flex flex-column"
     >
       <div class="chips-holder mb-2">
+        <p class="groupOperatorLabel mt-2 text-center text-body-2">
+          <strong class="text-uppercase">{{ printSelectedOperator(item) }}</strong>
+          group
+        </p>
+        <p v-if="item.operator === '_not'" class="mx-2 text-center text-caption">
+          Excludes records matching any filter in this group.
+        </p>
         <div
-          v-for="([key, value], idx) in Object.entries(item)"
-          id="individualChips"
-          :key="idx"
+          v-for="[key, value] in Object.entries(item).filter(([key]) => key !== 'operator')"
+          :key="key"
           class="individualChips d-flex flex-column align-center"
         >
           <div
@@ -46,11 +52,12 @@
             size="small"
             variant="outlined"
           >
-            {{ printSelectedOperator(item) }}
+            {{ item.operator === "_not" ? "Or" : printSelectedOperator(item) }}
           </v-chip>
         </div>
       </div>
       <v-chip
+        v-if="index < getAdvancedSearchQuery['fields'].length - 1"
         class="parentOperatorChip text-uppercase font-weight-medium"
         color="accent2"
         variant="flat"
@@ -92,17 +99,8 @@ export default {
   },
 
   methods: {
-    /**
-     * Print the within selection operator (_and/_or)
-     * @param {Object} item - Selection object
-     * @returns {String} operator - Operator _and/_or formatted as and/or
-     */
     printSelectedOperator(item) {
-      let operatorValue;
-      for (let i = 0; i < Object.entries(item).length; i++) {
-        operatorValue = Object.entries(item)[0][1];
-      }
-      return this.printOperator(operatorValue);
+      return this.printOperator(item.operator);
     },
 
     /**
@@ -207,11 +205,6 @@ export default {
     text-align: center;
     //font-weight: 500;
   }
-  &:last-of-type {
-    .parentOperatorChip {
-      display: none;
-    }
-  }
   .chips-holder {
     .individualChips {
       width: 98%;
@@ -221,10 +214,6 @@ export default {
         text-overflow: ellipsis;
         width: 100%;
       }
-      &:first-child {
-        display: none !important;
-      }
-
       &:last-child {
         .operatorChip {
           display: none !important;

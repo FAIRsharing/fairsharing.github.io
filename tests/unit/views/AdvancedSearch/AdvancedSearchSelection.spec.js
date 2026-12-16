@@ -128,9 +128,31 @@ describe("AdvancedSearchSelection.vue", () => {
     );
   });
 
-  it("extracts the first value in printSelectedOperator", () => {
+  it("reads the group operator independently of field order", () => {
     wrapper = mountComponent();
-    const mockItem = { operator: "_or", otherKey: "val" };
+    const mockItem = { otherKey: "val", operator: "_or" };
     expect(wrapper.vm.printSelectedOperator(mockItem)).toBe("Or");
   });
+
+  it("shows the operator of each single-filter group separately from the operator between groups", () => {
+    wrapper = mountComponent({}, {}, {
+      query: {
+        operator: "_and",
+        fields: [
+          { operator: "_and", registry: ["standard"] },
+          {
+            operator: "_not",
+            type: ["terminology_artefact", "reporting_guideline", "principle", "identifier_schema"],
+          },
+        ],
+      },
+    });
+
+    const [registryGroup, exclusionGroup] = wrapper.findAll(".selectionWrapper");
+    expect(registryGroup.get(".groupOperatorLabel").text()).toBe("And group");
+    expect(exclusionGroup.get(".groupOperatorLabel").text()).toBe("Not group");
+    expect(exclusionGroup.text()).toContain("Excludes records matching any filter in this group.");
+    expect(wrapper.findAll(".parentOperatorChip").map((chip) => chip.text())).toEqual(["And"]);
+  });
+
 });

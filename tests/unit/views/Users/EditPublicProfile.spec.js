@@ -1,6 +1,7 @@
 import { flushPromises, shallowMount } from "@vue/test-utils";
 import { createVuetify } from "vuetify";
 import Vuex from "vuex";
+import { reactive } from "vue";
 
 import EditPublicProfile from "@/views/Users/EditPublicProfile";
 import sinon from "sinon";
@@ -8,17 +9,19 @@ import sinon from "sinon";
 import Client from "@/lib/Client/RESTClient.js";
 import userStore from "@/store/users";
 
-import { VBtnStub } from "../../../stubs/VBtnStub.js";
-import { VCheckBoxStub } from "../../../stubs/VCheckBoxStub.js";
-import { VDialogStub } from "../../../stubs/VDialogStub.js";
-import { VFormStub } from "../../../stubs/VFormStub.js";
-import { VSelectStub } from "../../../stubs/VSelectStub.js";
-import { VSwitchStub } from "../../../stubs/VSwitchStub.js";
-import { VTextFieldStub } from "../../../stubs/VTextFieldStub.js";
+import {
+  VBtnStub,
+  VCheckBoxStub,
+  VDialogStub,
+  VFormStub,
+  VSelectStub,
+  VSwitchStub,
+  VTextFieldStub,
+} from "../../../stubs/index.js";
 
 const vuetify = createVuetify();
 
-let $route = { params: { id: 123 } };
+const $route = reactive({ params: { id: 123 } });
 let $router = {
   push: vi.fn(),
 };
@@ -43,7 +46,6 @@ let $store = new Vuex.Store({
     users: userStore,
   },
 });
-$router.go = vi.fn();
 
 describe("EditPublicProfile.vue", function () {
   let wrapper,
@@ -53,6 +55,23 @@ describe("EditPublicProfile.vue", function () {
     restStubUpdateUser,
     restStubDeleteUser;
   let originalUserFn;
+
+  const mountEditor = () =>
+    shallowMount(EditPublicProfile, {
+      vuetify,
+      mocks: { $store, $route, $router },
+      global: {
+        stubs: {
+          VBtn: VBtnStub,
+          VCheckbox: VCheckBoxStub,
+          VDialog: VDialogStub,
+          VForm: VFormStub,
+          VSelect: VSelectStub,
+          VSwitch: VSwitchStub,
+          VTextField: VTextFieldStub,
+        },
+      },
+    });
 
   beforeAll(() => {
     originalUserFn = userStore.state.user;
@@ -79,11 +98,11 @@ describe("EditPublicProfile.vue", function () {
       restStubUpdateUser,
       restStubDeleteUser,
     ].forEach((stub) => stub.reset());
+    $route.params.id = 123;
     $store.state.users.user = originalUserFn;
     $store.commit("users/cleanStore");
     $store.commit("users/clearMessages");
     $router.push.mockClear();
-    $router.go.mockClear();
     restStubProfile.resolves(["profile 1", "profile 2"]);
     restStubRole.resolves([
       { id: 1, name: "user" },
@@ -109,21 +128,7 @@ describe("EditPublicProfile.vue", function () {
     });
     restStubUpdateUser.resolves({ error: false });
     restStubDeleteUser.resolves({ error: false });
-    wrapper = await shallowMount(EditPublicProfile, {
-      vuetify,
-      mocks: { $store, $route, $router },
-      global: {
-        stubs: {
-          VBtn: VBtnStub,
-          VCheckbox: VCheckBoxStub,
-          VDialog: VDialogStub,
-          VForm: VFormStub,
-          VSelect: VSelectStub,
-          VSwitch: VSwitchStub,
-          VTextField: VTextFieldStub,
-        },
-      },
-    });
+    wrapper = mountEditor();
     await flushPromises();
   });
 
@@ -163,8 +168,8 @@ describe("EditPublicProfile.vue", function () {
 
   it("can delete a user", async () => {
     await wrapper.vm.deleteAccount();
-    expect(wrapper.vm.loading).toBe(false);
-    expect($router.go).toHaveBeenCalled();
+    expect(wrapper.vm.deleteLoader).toBe(false);
+    expect($router.push).toHaveBeenCalledWith({ path: "/accounts/profile" });
   });
 
   it("disables the email edit field for third party users", async () => {
@@ -344,7 +349,7 @@ describe("EditPublicProfile.vue", function () {
     expect(wrapper.vm.dialog).toBe(false);
     expect(wrapper.find('[data-test="v-dialog"]').exists()).toBe(false);
     expect(restStubDeleteUser.called).toBe(false);
-    expect($router.go).not.toHaveBeenCalled();
+    expect($router.push).not.toHaveBeenCalled();
     await button.trigger("click");
     await wrapper
       .findComponent({ name: "VDialog" })
@@ -352,7 +357,7 @@ describe("EditPublicProfile.vue", function () {
     expect(wrapper.vm.dialog).toBe(false);
   });
 
-  it("confirms deletion through the dialog and reloads after the request finishes", async () => {
+  it("confirms deletion through the dialog and navigates after the request finishes", async () => {
     let finishDelete;
     restStubDeleteUser.callsFake(
       () =>
@@ -369,13 +374,15 @@ describe("EditPublicProfile.vue", function () {
       .find((item) => item.text() === "Yes")
       .trigger("click");
     expect(wrapper.vm.dialog).toBe(false);
-    expect(wrapper.vm.loading).toBe(true);
+    expect(wrapper.vm.deleteLoader).toBe(true);
     expect(restStubDeleteUser.calledOnceWithExactly(123, 123)).toBe(true);
-    expect($router.go).not.toHaveBeenCalled();
+    expect($router.push).not.toHaveBeenCalled();
     finishDelete({ error: false });
     await flushPromises();
-    expect(wrapper.vm.loading).toBe(false);
-    expect($router.go).toHaveBeenCalledExactlyOnceWith();
+    expect(wrapper.vm.deleteLoader).toBe(false);
+    expect($router.push).toHaveBeenCalledExactlyOnceWith({
+      path: "/accounts/profile",
+    });
     expect(wrapper.text()).toContain("Delete successful !");
     expect(wrapper.findComponent({ name: "VAlert" }).props("type")).toBe(
       "success",
@@ -386,7 +393,7 @@ describe("EditPublicProfile.vue", function () {
     restStubDeleteUser.rejects(new Error("Delete service unavailable"));
     await wrapper.vm.deleteAccount();
     await flushPromises();
-    expect(wrapper.vm.loading).toBe(false);
+    expect(wrapper.vm.deleteLoader).toBe(false);
     expect(wrapper.text()).toContain("Delete service unavailable");
     expect(wrapper.findComponent({ name: "VAlert" }).props("type")).toBe(
       "error",
@@ -436,5 +443,76 @@ describe("EditPublicProfile.vue", function () {
     expect($store.state.users.currentPublicUser.username).toBeNull();
     expect($store.state.users.usersList).toEqual([]);
     expect($store.state.users.user().credentials.token).toBe(123);
+  });
+
+  it.each([
+    ["deletePublicUser", false],
+    ["updateProfile", false],
+    ["updateProfile", true],
+    ["getPublicUser", true],
+  ])("clears stale %s alerts on entry (error=%s)", async (field, error) => {
+    wrapper.unmount();
+    $store.commit(error ? "users/setError" : "users/setMessage", {
+      field,
+      message: "Message from the previous profile",
+    });
+    wrapper = mountEditor();
+    expect(wrapper.findComponent({ name: "VAlert" }).exists()).toBe(false);
+    expect(wrapper.vm.messages()[field].message).toBeNull();
+    await flushPromises();
+    expect(wrapper.findComponent({ name: "VAlert" }).exists()).toBe(false);
+    expect(wrapper.find("form").exists()).toBe(true);
+  });
+
+  it("does not show the previous deletion confirmation when another profile is opened", async () => {
+    const nextUser = {
+      ...wrapper.vm.currentPublicUser,
+      username: "another-user",
+    };
+    await wrapper.vm.deleteAccount();
+    expect($router.push).toHaveBeenCalledWith({ path: "/accounts/profile" });
+    expect(wrapper.vm.messages().deletePublicUser.message).toBe(
+      "Delete successful !",
+    );
+    wrapper.unmount();
+    $route.params.id = 456;
+    restStubUser.resolves({ user: nextUser });
+    wrapper = mountEditor();
+    expect(wrapper.findComponent({ name: "VAlert" }).exists()).toBe(false);
+    await flushPromises();
+    expect(wrapper.vm.formData).toMatchObject({
+      id: 456,
+      username: "another-user",
+    });
+    expect(wrapper.text()).not.toContain("Delete successful !");
+    expect(wrapper.findComponent({ name: "VAlert" }).exists()).toBe(false);
+  });
+
+  it("clears old alerts and reloads when the route changes to another user without remounting", async () => {
+    const nextUser = { ...wrapper.vm.currentPublicUser, username: "next-user" };
+    let finishLoad;
+    restStubUser.callsFake(
+      () =>
+        new Promise((resolve) => {
+          finishLoad = resolve;
+        }),
+    );
+    $store.commit("users/setMessage", {
+      field: "deletePublicUser",
+      message: "Delete successful !",
+    });
+    $route.params.id = 456;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.pageLoad).toBe(true);
+    expect(wrapper.findComponent({ name: "VAlert" }).exists()).toBe(false);
+    expect(restStubUser.lastCall.calledWithExactly(123, 456)).toBe(true);
+    finishLoad({ user: nextUser });
+    await flushPromises();
+    expect(wrapper.vm.pageLoad).toBe(false);
+    expect(wrapper.vm.formData).toMatchObject({
+      id: 456,
+      username: "next-user",
+    });
+    expect(wrapper.findComponent({ name: "VAlert" }).exists()).toBe(false);
   });
 });

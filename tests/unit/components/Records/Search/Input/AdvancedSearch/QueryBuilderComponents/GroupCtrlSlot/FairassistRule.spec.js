@@ -1,5 +1,8 @@
+import { h, reactive } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { shallowMount } from "@vue/test-utils";
+import { mount, shallowMount } from "@vue/test-utils";
+import QueryBuilder from "query-builder-vue-3";
+import DatabaseRule from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderComponents/GroupCtrlSlot/DatabaseRule.vue";
 import FairassistRule from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderComponents/GroupCtrlSlot/FairassistRule.vue";
 
 describe("FairassistRule.vue", () => {
@@ -71,6 +74,63 @@ describe("FairassistRule.vue", () => {
   });
 
   describe("User Interactions", () => {
+    it("shares disabled rules across dropdowns in one group without affecting another group", async () => {
+      const builder = mount(QueryBuilder, {
+        props: {
+          modelValue: {
+            operatorIdentifier: "_and",
+            children: [
+              { operatorIdentifier: "_and", children: [] },
+              { operatorIdentifier: "_and", children: [] },
+            ],
+          },
+          config: {
+            operators: [{ identifier: "_and", name: "AND" }],
+            rules: [{ identifier: "associatedTools", name: "Associated Tools", component: { render: () => null }, initialValue: "" }],
+          },
+          "onUpdate:modelValue": (modelValue) => builder.setProps({ modelValue }),
+        },
+        slots: {
+          groupControl: (groupCtrl) => h("div", [h(DatabaseRule, { groupCtrl }), h(FairassistRule, { groupCtrl })]),
+        },
+      });
+      try {
+        const databases = builder.findAllComponents(DatabaseRule);
+        const fairassist = builder.findAllComponents(FairassistRule)[1];
+        await databases[1].get("select").setValue("associatedTools");
+        await fairassist.get("select").setValue("associatedTools");
+        await databases[1].get("button").trigger("click");
+        expect(databases[1].get('option[value="associatedTools"]').element.disabled).toBe(true);
+        expect(fairassist.get('option[value="associatedTools"]').element.disabled).toBe(true);
+        expect(fairassist.get("button").element.disabled).toBe(true);
+        expect(databases[2].get('option[value="associatedTools"]').element.disabled).toBe(false);
+        await builder.get(".query-builder-child__delete-child").trigger("click");
+        expect(databases[1].get('option[value="associatedTools"]').element.disabled).toBe(false);
+        expect(fairassist.get('option[value="associatedTools"]').element.disabled).toBe(false);
+        expect(fairassist.get("button").element.disabled).toBe(false);
+      }
+      finally {
+        builder.unmount();
+      }
+    });
+
+    it("disables an added rule and enables it again when removed from the group", async () => {
+      const group = reactive({ operatorIdentifier: "_and", children: [] });
+      mockGroupCtrl.addRule.mockImplementation((identifier) => {
+        group.children.push({ identifier, value: [] });
+      });
+      await wrapper.setProps({ groupCtrl: { ...mockGroupCtrl, group } });
+      const option = wrapper.get('option[value="fairassisttype"]');
+      expect(option.element.disabled).toBe(false);
+      await wrapper.get("select").setValue("fairassisttype");
+      await wrapper.get("button").trigger("click");
+      expect(option.element.disabled).toBe(true);
+      expect(wrapper.vm.selectedFairassistRule).toBe("");
+      group.children.splice(0, 1);
+      await wrapper.vm.$nextTick();
+      expect(option.element.disabled).toBe(false);
+    });
+
     it("enables the button when a rule is selected", async () => {
       const button = wrapper.find("button");
       expect(button.attributes("disabled")).toBeDefined();

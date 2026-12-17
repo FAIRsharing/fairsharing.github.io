@@ -1,9 +1,12 @@
-import { h, reactive } from "vue";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { mount, shallowMount } from "@vue/test-utils";
+import {h, markRaw, reactive} from "vue";
+import {beforeEach, describe, expect, it, vi} from "vitest";
+import {mount, shallowMount} from "@vue/test-utils";
 import QueryBuilder from "query-builder-vue-3";
-import DatabaseRule from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderComponents/GroupCtrlSlot/DatabaseRule.vue";
-import FairassistRule from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderComponents/GroupCtrlSlot/FairassistRule.vue";
+import DatabaseRule
+  from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderComponents/GroupCtrlSlot/DatabaseRule.vue";
+import FairassistRule
+  from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderComponents/GroupCtrlSlot/FairassistRule.vue";
+import GroupCtrlSlot from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderComponents/GroupCtrlSlot/GroupCtrlSlot.vue";
 
 describe("FairassistRule.vue", () => {
   let wrapper;
@@ -86,12 +89,25 @@ describe("FairassistRule.vue", () => {
           },
           config: {
             operators: [{ identifier: "_and", name: "AND" }],
-            rules: [{ identifier: "associatedTools", name: "Associated Tools", component: { render: () => null }, initialValue: "" }],
+            rules: [
+              {
+                identifier: "associatedTools",
+                name: "Associated Tools",
+                component: markRaw({ render: () => null }),
+                initialValue: "",
+              },
+            ],
           },
-          "onUpdate:modelValue": (modelValue) => builder.setProps({ modelValue }),
+          "onUpdate:modelValue": (modelValue) =>
+            builder.setProps({ modelValue }),
         },
         slots: {
-          groupControl: (groupCtrl) => h("div", [h(DatabaseRule, { groupCtrl }), h(FairassistRule, { groupCtrl })]),
+          groupControl: (groupCtrl) =>
+            h(GroupCtrlSlot, { groupCtrl }),
+        },
+        global: {
+          components: { DatabaseRule },
+          mocks: { $vuetify: { display: { smAndDown: false } } },
         },
       });
       try {
@@ -100,13 +116,25 @@ describe("FairassistRule.vue", () => {
         await databases[1].get("select").setValue("associatedTools");
         await fairassist.get("select").setValue("associatedTools");
         await databases[1].get("button").trigger("click");
-        expect(databases[1].get('option[value="associatedTools"]').element.disabled).toBe(true);
-        expect(fairassist.get('option[value="associatedTools"]').element.disabled).toBe(true);
+        expect(
+          databases[1].get('option[value="associatedTools"]').element.disabled,
+        ).toBe(true);
+        expect(
+          fairassist.get('option[value="associatedTools"]').element.disabled,
+        ).toBe(true);
         expect(fairassist.get("button").element.disabled).toBe(true);
-        expect(databases[2].get('option[value="associatedTools"]').element.disabled).toBe(false);
-        await builder.get(".query-builder-child__delete-child").trigger("click");
-        expect(databases[1].get('option[value="associatedTools"]').element.disabled).toBe(false);
-        expect(fairassist.get('option[value="associatedTools"]').element.disabled).toBe(false);
+        expect(
+          databases[2].get('option[value="associatedTools"]').element.disabled,
+        ).toBe(false);
+        await builder
+          .get(".query-builder-child__delete-child")
+          .trigger("click");
+        expect(
+          databases[1].get('option[value="associatedTools"]').element.disabled,
+        ).toBe(false);
+        expect(
+          fairassist.get('option[value="associatedTools"]').element.disabled,
+        ).toBe(false);
         expect(fairassist.get("button").element.disabled).toBe(false);
       }
       finally {

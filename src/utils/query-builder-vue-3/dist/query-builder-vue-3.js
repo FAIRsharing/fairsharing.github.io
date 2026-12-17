@@ -3215,7 +3215,6 @@ const _sfc_main$1 = /* @__PURE__ */ defineComponent({
       }
     }));
     const groupControlSlotProps = computed(() => ({
-      group: props2.query,
       maxDepthExeeded: maxDepthExeeded.value,
       rules: rules.value,
       addRule: (newRule) => {

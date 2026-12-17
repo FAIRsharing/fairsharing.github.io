@@ -38,7 +38,6 @@ export interface GroupOperatorSlotProps {
 }
 
 export interface GroupCtrlSlotProps {
-  group: RuleSet,
   maxDepthExeeded: boolean,
   rules: RuleDefinition[],
   addRule: (newRule: string) => void,

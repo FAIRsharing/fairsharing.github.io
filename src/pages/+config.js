@@ -5,6 +5,7 @@ export default {
   extends: [vikeVue],
   Layout,
   ssr: true,
+  clientRouting: false,
   prerender: {
     partial: true,
     trailingSlash: false,

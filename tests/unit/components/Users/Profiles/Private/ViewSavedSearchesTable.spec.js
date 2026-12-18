@@ -7,7 +7,8 @@ import {
   VDataTableStub,
   VDialogStub,
   VIconStub,
-} from "../../../../../stubs";
+  VTooltipStub,
+} from "../../../../../stubs/index.js";
 
 const slotStub = { template: "<div><slot /></div>" };
 const tableStub = {
@@ -97,6 +98,7 @@ describe("ViewSavedSearchesTable.vue", () => {
         stubs: {
           VDataTable: tableStub,
           VIcon: VIconStub,
+          VTooltip: VTooltipStub,
           VDialog: VDialogStub,
           VCard: slotStub,
           VCardTitle: slotStub,
@@ -305,6 +307,24 @@ describe("ViewSavedSearchesTable.vue", () => {
     expect(wrapper.find('[data-column="additionalUser"]').exists()).toBe(false);
   });
 
+  it("loads the creator profile when its link is clicked", async () => {
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+    const wrapper = createWrapper();
+    await wrapper.vm.$nextTick();
+    await wrapper.get('[data-column="creator"] a[href="/users/1"]').trigger("click");
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/users/1");
+  });
+
+  it("loads the selected additional user's profile when its link is clicked", async () => {
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+    const wrapper = createWrapper({ is_super_curator: true });
+    await wrapper.vm.$nextTick();
+    const link = wrapper.get('[data-column="additionalUser"] a[href="/users/2"]');
+    expect(link.text()).toBe("user2");
+    await link.trigger("click");
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/users/2");
+  });
+
   it("renders additional users for super curators and hides actions for logged-out visitors", async () => {
     const curator = createWrapper({ is_super_curator: true });
     await curator.vm.$nextTick();
@@ -370,7 +390,18 @@ describe("ViewSavedSearchesTable.vue", () => {
     async (_, route, action) => {
       const wrapper = createWrapper({}, route);
       await wrapper.vm.$nextTick();
-      await wrapper.findComponent(VIconStub).trigger("click");
+      const icon = wrapper.findComponent(VIconStub);
+      expect(icon.text()).toBe(
+        action === "unlink" ? "fas fa-unlink" : "fas fa-trash",
+      );
+      const tooltip = wrapper.findComponent(VTooltipStub);
+      expect(tooltip.exists()).toBe(action === "unlink");
+      if (action === "unlink") {
+        expect(tooltip.attributes("text")).toBe(
+          "Unlink this user from the saved search",
+        );
+      }
+      await icon.trigger("click");
       expect(wrapper.vm.selectedItem.id).toBe(2);
       expect(wrapper.vm.modifyDialog).toBe(true);
       expect(wrapper.text()).toContain(`Are you sure you want to ${action}`);

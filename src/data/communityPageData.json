@@ -462,19 +462,46 @@
               "id": "j_weiser"
             }
           ],
-          "methods": [
-            "FAIRsharing API"
-          ],
+          "methods": ["FAIRsharing API"],
           "name": "EOSC EDEN",
-          "types": [
-            "(Meta)data retrieval/integration"
-          ],
+          "types": ["(Meta)data retrieval/integration"],
           "logo": "eosc_eden.png",
           "status": "In progress",
           "description": "As part of building the \"EDEN service registry\", we harvest metadata on (currently) ~100 research data repositories and their services, combine what each repository publishes about itself with what re3data and FAIRsharing hold about it, and harmonise the result into DCAT/RDF in a triple store.",
           "homepage": "https://eden-fidelis.eu",
           "usage_image": "",
           "id": "eosc_eden"
+        },
+        {
+          "organisations": [
+            {
+              "name": "ELIXIR Toxicology Community",
+              "url": "https://elixir-europe.org/communities/toxicology",
+              "id": 841
+            }
+          ],
+          "contacts": [
+            {
+              "name": "Toxicology Community",
+              "url": "mailto:toxicology-coleads@elixir-europe.org",
+              "id": "toxicology_community"
+            }
+          ],
+          "methods": [
+            "FAIRsharing API",
+            "Cross-referencing FAIRsharing content within your resource"
+          ],
+          "name": "EFAIR implementation ecosystem for toxicology",
+          "types": [
+            "FAIR evaluation/assessment",
+            "(Meta)data retrieval/integration"
+          ],
+          "logo": "elixir_europe_toxicology.png",
+          "status": "In progress",
+          "description": "The FAIR implementation ecosystem for toxicology is an effort by the ELIXIR Toxicology Community to map the infrastructure supporting currently supporting FAIR in toxicology. The inventory combines FAIRsharing metadata with declarations from FAIR Implementation Profiles (FIPs). An interactive dashboard presents resources by  origin, subdomain and data life cycle phase, alongside their relationships and the FAIR principles they enable. The inventory is non exhaustive. Community contributions are welcome.",
+          "homepage": "https://elixir-europe.org/communities/toxicology",
+          "usage_image": "",
+          "id": "elixir_europe_toxicology"
         }
       ]
     }

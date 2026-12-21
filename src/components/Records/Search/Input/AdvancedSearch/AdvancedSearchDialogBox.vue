@@ -1,6 +1,6 @@
 <template>
   <v-row justify="center">
-    <v-fade-transition v-if="isSubmitting">
+    <v-fade-transition v-if="isSubmitting && !noLoading">
       <div>
         <v-overlay
           :absolute="false"
@@ -143,12 +143,11 @@
 </template>
 
 <script>
-import {isBoolean, isObject} from "lodash-es";
-import {mapActions, mapGetters} from "vuex";
-import TooltipComponent
-  from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderComponents/UtilComponents/TooltipComponent.vue";
+import { isBoolean, isObject } from "lodash-es";
+import { mapActions, mapGetters } from "vuex";
+import TooltipComponent from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderComponents/UtilComponents/TooltipComponent.vue";
 import QueryBuilderView from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderView.vue";
-import {uniqueValues} from "@/utils/advancedSearchUtils";
+import { uniqueValues } from "@/utils/advancedSearchUtils";
 import Loaders from "@/components/Navigation/Loaders";
 
 export default {
@@ -158,6 +157,10 @@ export default {
     advancedSearchTerm: {
       default: "",
       type: String,
+    },
+    noLoading: {
+      default: false,
+      type: Boolean,
     },
   },
   emits: ["clearSearchField"],
@@ -275,8 +278,7 @@ export default {
         await this.advancedSearchNavigation(this.queryString);
         this.$emit("clearSearchField", true);
         this.closeDialog();
-      }
-      finally {
+      } finally {
         this.isSubmitting = false;
       }
     },
@@ -305,8 +307,7 @@ export default {
               params["value"].forEach((item) => {
                 if (isObject(item)) {
                   valuesArr.push(item.value);
-                }
-                else {
+                } else {
                   valuesArr.push(item);
                 }
               });
@@ -314,8 +315,7 @@ export default {
               this.queryString += valuesArr
                 .map((value) => encodeURIComponent(value ?? ""))
                 .join("+");
-            }
-            else if (params["value"]) {
+            } else if (params["value"]) {
               this.queryString += encodeURIComponent(params["value"]);
             }
           });
@@ -336,8 +336,7 @@ export default {
             name: "AdvancedSearchResult",
             query: this.isAdvancedSearchTerm(queryString),
           });
-        }
-        else {
+        } else {
           return this.$router.push({
             name: "AdvancedSearchResult",
             query: this.noAdvancedSearchTerm(queryString),
@@ -350,8 +349,7 @@ export default {
           return this.$router.push({
             query: this.isAdvancedSearchTerm(queryString),
           });
-        }
-        else {
+        } else {
           return this.$router.push({
             query: this.noAdvancedSearchTerm(queryString),
           });

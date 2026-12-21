@@ -3,6 +3,18 @@
     <!--Jump to top arrow button -->
     <v-fade-transition v-if="getLoadingStatus">
       <JumpToTop v-if="scrollStatus" />
+      <!--Loader-->
+      <div>
+        <v-overlay
+          :absolute="false"
+          :model-value="getLoadingStatus"
+          class="align-center justify-center"
+          opacity="0.8"
+          persistent
+        >
+          <Loaders />
+        </v-overlay>
+      </div>
     </v-fade-transition>
     <!--Search result -->
     <v-container class="pa-0" fluid>
@@ -29,7 +41,7 @@
       </v-row>
     </v-container>
     <!--Dialog Box -->
-    <AdvancedSearchDialogBox />
+    <AdvancedSearchDialogBox no-loading="true" />
 
     <!--Save Search Stepper in Dialog Box -->
     <SaveSearchStepper />
@@ -38,6 +50,7 @@
 <script>
 import { mapActions, mapGetters, mapState } from "vuex";
 import JumpToTop from "@/components/Navigation/jumpToTop.vue";
+import Loaders from "@/components/Navigation/Loaders.vue";
 import AdvancedSearchDialogBox from "@/components/Records/Search/Input/AdvancedSearch/AdvancedSearchDialogBox.vue";
 import SaveSearchStepper from "@/components/Records/Search/SaveSearch/SaveSearchStepper.vue";
 import onScrollUtil from "@/utils/onScrollUtil";
@@ -50,6 +63,7 @@ export default {
   components: {
     AdvancedSearchDialogBox,
     JumpToTop,
+    Loaders,
     AdvancedSearchResultTable,
     AdvancedSearchSelection,
     AdvancedSearchButtons,

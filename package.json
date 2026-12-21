@@ -52,7 +52,7 @@
     "trace-unhandled": "^2.0.1",
     "tsparticles": "^4.4.0",
     "undici": "^6.29.1",
-    "vike": "^0.4.259",
+    "vike": "^0.5.1",
     "vike-vue": "^0.9.11",
     "vue": "^3.4.35",
     "vue-3-sanitize": "^0.1.4",

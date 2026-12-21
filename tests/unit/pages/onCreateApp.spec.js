@@ -1,4 +1,8 @@
+/* eslint-env browser */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
+import { h } from "vue";
+import { createMemoryHistory, createRouter, RouterLink } from "vue-router";
 
 const mocks = vi.hoisted(() => ({
   store: { name: "store" },
@@ -49,11 +53,14 @@ vi.mock("tsparticles", () => ({ loadFull: mocks.loadFull }));
 
 import onCreateApp from "@/pages/+onCreateApp.js";
 
+const unmountCallbacks = [];
+
 function createApp() {
   const directives = {};
   const app = {
     use: vi.fn(() => app),
     component: vi.fn(),
+    onUnmount: vi.fn((callback) => unmountCallbacks.push(callback)),
     directive: vi.fn((name, handler) => {
       directives[name] = handler;
     }),
@@ -71,7 +78,11 @@ describe("onCreateApp", () => {
     mocks.router.isReady.mockReset().mockResolvedValue(undefined);
   });
 
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    unmountCallbacks.splice(0).forEach((callback) => callback());
+    document.body.innerHTML = "";
+    vi.unstubAllEnvs();
+  });
 
   it("initializes the isolated store and router for server rendering", async () => {
     vi.stubEnv("SSR", true);
@@ -118,6 +129,76 @@ describe("onCreateApp", () => {
       expect.objectContaining({ name: "gtag" }),
       expect.objectContaining({ config: expect.any(Object) }),
     );
+  });
+
+  it("opts dynamically added links out of Vike before click handlers run and cleans up on unmount", async () => {
+    vi.stubEnv("SSR", false);
+    const { app } = createApp();
+    await onCreateApp({ app, urlPathname: "/" });
+    document.body.innerHTML = '<a href="/users/42?tab=records#saved"><span>Profile</span></a>';
+    const link = document.querySelector("a");
+    const observeClick = vi.fn((event) => {
+      expect(link.getAttribute("data-vike")).toBe("false");
+      expect(event.defaultPrevented).toBe(false);
+      event.preventDefault(); // Avoid navigating the test environment.
+    });
+    link.addEventListener("click", observeClick);
+    link.querySelector("span").click();
+    expect(observeClick).toHaveBeenCalledTimes(1);
+    expect(link.getAttribute("href")).toBe("/users/42?tab=records#saved");
+    app.onUnmount.mock.calls[0][0]();
+    link.removeAttribute("data-vike");
+    link.removeEventListener("click", observeClick);
+    link.addEventListener("click", (event) => event.preventDefault());
+    link.click();
+    expect(link.hasAttribute("data-vike")).toBe(false);
+  });
+
+  it("preserves browser link options and explicit Vike opt-ins", async () => {
+    vi.stubEnv("SSR", false);
+    const { app } = createApp();
+    await onCreateApp({ app, urlPathname: "/" });
+    document.body.innerHTML = '<a href="/42" target="_blank">Record</a><a href="/download" download="results.csv">Download</a><a href="https://example.com">External</a><a href="#section">Section</a><a href="/organisations/7" data-vike="true">Vike</a>';
+    for (const link of document.querySelectorAll("a")) {
+      const href = link.getAttribute("href");
+      link.addEventListener("click", (event) => {
+        expect(event.defaultPrevented).toBe(false);
+        event.preventDefault();
+      });
+      link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true }));
+      expect(link.getAttribute("href")).toBe(href);
+      expect(link.getAttribute("data-vike")).toBe(href === "/organisations/7" ? "true" : "false");
+    }
+    expect(document.querySelector('[target="_blank"]').getAttribute("target")).toBe("_blank");
+    expect(document.querySelector("[download]").getAttribute("download")).toBe("results.csv");
+    expect(() => document.body.click()).not.toThrow();
+  });
+
+  it("keeps Vue Router links navigating through Vue Router", async () => {
+    vi.stubEnv("SSR", false);
+    const { app } = createApp();
+    await onCreateApp({ app, urlPathname: "/" });
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: "/", component: { render: () => null } },
+        { path: "/users/:id", component: { render: () => null } },
+      ],
+    });
+    await router.push("/");
+    const wrapper = mount({ render: () => h(RouterLink, { to: "/users/42" }, () => "Profile") }, {
+      attachTo: document.body,
+      global: { plugins: [router], stubs: { "router-link": false } },
+    });
+    try {
+      await wrapper.get("a").trigger("click");
+      await flushPromises();
+      expect(router.currentRoute.value.fullPath).toBe("/users/42");
+      expect(wrapper.get("a").attributes("data-vike")).toBe("false");
+    }
+    finally {
+      wrapper.unmount();
+    }
   });
 
   it("installs only server-safe plugins during SSR", async () => {

@@ -1,3 +1,4 @@
+/* eslint-env browser */
 /* Directives & Plugins Imports */
 import linkify from "vue-3-linkify";
 import {createMetaManager} from "vue-meta";
@@ -82,4 +83,13 @@ export default async (pageContext) => {
 
   // Await the isolated router so the server waits for route components to resolve
   await router.isReady();
+  if (!isServer) {
+    // Opt ordinary anchors out of Vike before its document click handler runs.
+    const useBrowserNavigation = (event) => {
+      const link = event.target?.closest?.("a[href]");
+      if (link && !link.hasAttribute("data-vike")) link.setAttribute("data-vike", "false");
+    };
+    document.addEventListener("click", useBrowserNavigation, true);
+    app.onUnmount(() => document.removeEventListener("click", useBrowserNavigation, true));
+  }
 };

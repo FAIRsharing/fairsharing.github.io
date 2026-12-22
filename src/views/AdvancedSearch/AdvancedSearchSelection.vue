@@ -17,7 +17,18 @@
         Search Text : {{ getAdvancedSearchText }}
       </v-chip>
     </div>
-
+    <div class="ma-2">
+      <div
+        class="d-flex flex-column align-center bg-accent2 px-3 py-1 text-white rounded d-flex"
+      >
+        <span class="text-uppercase font-weight-bold">
+          {{ printOperator(getAdvancedSearchQuery["operator"]) }}
+        </span>
+        <span class="text-caption">
+          {{ topLevelOperatorText(getAdvancedSearchQuery["operator"]) }}
+        </span>
+      </div>
+    </div>
     <div
       v-for="(item, index) in getAdvancedSearchQuery['fields']"
       :key="index"
@@ -29,11 +40,8 @@
             printSelectedOperator(item)
           }}</strong>
           group
-          <p
-            v-if="item.operator === '_not'"
-            class="text-center text-caption mb-0"
-          >
-            Excludes records matching any filter in this group.
+          <p class="text-center text-caption mb-0">
+            {{ groupLevelOperatorText(item.operator) }}
           </p>
         </div>
 
@@ -63,13 +71,6 @@
           </v-chip>
         </div>
       </div>
-      <v-chip
-        class="parentOperatorChip text-uppercase font-weight-medium"
-        color="accent2"
-        variant="flat"
-      >
-        {{ printOperator(getAdvancedSearchQuery["operator"]) }}
-      </v-chip>
     </div>
   </v-card>
 </template>
@@ -177,6 +178,34 @@ export default {
         "<span class='font-weight-medium'>" + find + "</span>",
       );
     },
+
+    /**
+     * @param {String} operator - Top level operator
+     * @returns {String} - Top level operator text
+     */
+    topLevelOperatorText(operator) {
+      if (operator === "_and") {
+        return "Records must match all of the groups below.";
+      } else if (operator === "_or") {
+        return "Records can match any of the groups below.";
+      } else if (operator === "_not") {
+        return "Records must not match any of the groups below.";
+      }
+    },
+
+    /**
+     * @param {String} operator - Group level operator
+     * @returns {String} - Group level operator text
+     */
+    groupLevelOperatorText(operator) {
+      if (operator === "_and") {
+        return "Includes records matching all of the sets in this group.";
+      } else if (operator === "_or") {
+        return "Includes records matching any of the sets in this group.";
+      } else if (operator === "_not") {
+        return "Excludes records matching any of the sets in this group.";
+      }
+    },
   },
 };
 </script>
@@ -220,11 +249,7 @@ export default {
     text-align: center;
     //font-weight: 500;
   }
-  &:last-of-type {
-    .parentOperatorChip {
-      display: none;
-    }
-  }
+
   .chips-holder {
     .individualChips {
       width: 98%;

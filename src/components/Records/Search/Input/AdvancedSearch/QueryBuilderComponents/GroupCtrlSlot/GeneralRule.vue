@@ -8,12 +8,22 @@
       <option
         v-for="rule in generalQueryBuilderComponents()"
         :key="rule.identifier"
+        :disabled="
+          groupCtrl?.group?.children.some(
+            (child) => child.identifier === rule.identifier,
+          )
+        "
         :value="rule.identifier"
         v-text="rule.name"
       />
     </select>
     <button
-      :disabled="selectedGeneralRule === ''"
+      :disabled="
+        selectedGeneralRule === '' ||
+        groupCtrl?.group?.children.some(
+          (child) => child.identifier === selectedGeneralRule,
+        )
+      "
       class="query-builder-group-slot__rule-adding-button ml-3"
       @click="addNewRule(groupCtrl, selectedGeneralRule)"
     >
@@ -36,6 +46,7 @@ import {
   Taxonomies,
   UserDefinedTag,
 } from "../index";
+
 export default {
   name: "GeneralRule",
   props: {

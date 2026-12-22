@@ -17,13 +17,34 @@
         Search Text : {{ getAdvancedSearchText }}
       </v-chip>
     </div>
-
+    <div class="ma-2">
+      <div
+        class="d-flex flex-column align-center bg-accent2 px-3 py-1 text-white rounded d-flex"
+      >
+        <span class="text-uppercase font-weight-bold">
+          {{ printOperator(getAdvancedSearchQuery["operator"]) }}
+        </span>
+        <span class="text-caption">
+          {{ topLevelOperatorText(getAdvancedSearchQuery["operator"]) }}
+        </span>
+      </div>
+    </div>
     <div
       v-for="(item, index) in getAdvancedSearchQuery['fields']"
       :key="index"
       class="ma-2 selectionWrapper d-flex flex-column"
     >
       <div class="chips-holder mb-2">
+        <div class="mt-2 text-center text-body-2">
+          <strong class="text-uppercase">{{
+            printSelectedOperator(item)
+          }}</strong>
+          group
+          <p class="text-center text-caption mb-0">
+            {{ groupLevelOperatorText(item.operator) }}
+          </p>
+        </div>
+
         <div
           v-for="([key, value], idx) in Object.entries(item)"
           id="individualChips"
@@ -50,19 +71,11 @@
           </v-chip>
         </div>
       </div>
-      <v-chip
-        class="parentOperatorChip text-uppercase font-weight-medium"
-        color="accent2"
-        variant="flat"
-      >
-        {{ printOperator(getAdvancedSearchQuery["operator"]) }}
-      </v-chip>
     </div>
   </v-card>
 </template>
 <script>
 import { mapGetters, mapState } from "vuex";
-
 import extraFilterChips from "@/data/extraFilterChips.json";
 import stringUtils from "@/utils/stringUtils";
 import AdvancedSearchButtons from "@/views/AdvancedSearch/AdvancedSearchButtons.vue";
@@ -94,9 +107,9 @@ export default {
 
   methods: {
     /**
-     * Print the within selection operator (_and/_or)
+     * Print the within selection operator (_and/_or/_not)
      * @param {Object} item - Selection object
-     * @returns {String} operator - Operator _and/_or formatted as and/or
+     * @returns {String} operator - Operator _and/_or/_not formatted as and/or/not
      */
     printSelectedOperator(item) {
       let operatorValue;
@@ -119,8 +132,7 @@ export default {
         }
         if (value === false || value[0] === "false") {
           return "false";
-        }
-        else {
+        } else {
           refinedValues = value
             .map((item) => this.cleanString(item))
             .join(" OR ");
@@ -151,6 +163,7 @@ export default {
     printOperator(value) {
       if (value === "_and") return "And";
       else if (value === "_or") return "Or";
+      else if (value === "_not") return "Not";
     },
 
     /**
@@ -164,6 +177,34 @@ export default {
         re,
         "<span class='font-weight-medium'>" + find + "</span>",
       );
+    },
+
+    /**
+     * @param {String} operator - Top level operator
+     * @returns {String} - Top level operator text
+     */
+    topLevelOperatorText(operator) {
+      if (operator === "_and") {
+        return "Records must match all of the groups below.";
+      } else if (operator === "_or") {
+        return "Records can match any of the groups below.";
+      } else if (operator === "_not") {
+        return "Records must not match any of the groups below.";
+      }
+    },
+
+    /**
+     * @param {String} operator - Group level operator
+     * @returns {String} - Group level operator text
+     */
+    groupLevelOperatorText(operator) {
+      if (operator === "_and") {
+        return "Includes records matching all of the sets in this group.";
+      } else if (operator === "_or") {
+        return "Includes records matching any of the sets in this group.";
+      } else if (operator === "_not") {
+        return "Excludes records matching any of the sets in this group.";
+      }
     },
   },
 };
@@ -208,11 +249,7 @@ export default {
     text-align: center;
     //font-weight: 500;
   }
-  &:last-of-type {
-    .parentOperatorChip {
-      display: none;
-    }
-  }
+
   .chips-holder {
     .individualChips {
       width: 98%;
@@ -222,7 +259,7 @@ export default {
         text-overflow: ellipsis;
         width: 100%;
       }
-      &:first-child {
+      &:nth-child(2) {
         display: none !important;
       }
 

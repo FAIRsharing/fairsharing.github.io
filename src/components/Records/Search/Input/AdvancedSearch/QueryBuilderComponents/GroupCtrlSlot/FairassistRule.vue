@@ -8,12 +8,13 @@
       <option
         v-for="rule in fairassistQueryBuilderComponents()"
         :key="rule.identifier"
+        :disabled="groupCtrl?.group?.children.some((child) => child.identifier === rule.identifier)"
         :value="rule.identifier"
         v-text="rule.name"
       />
     </select>
     <button
-      :disabled="selectedFairassistRule === ''"
+      :disabled="selectedFairassistRule === '' || groupCtrl?.group?.children.some((child) => child.identifier === selectedFairassistRule)"
       class="query-builder-group-slot__rule-adding-button ml-3"
       @click="addNewRule(groupCtrl, selectedFairassistRule)"
     >

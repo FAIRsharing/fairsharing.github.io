@@ -4,18 +4,18 @@
     :class="{ 'flex-column': $vuetify.display.smAndDown }"
   >
     <!-- General Component -->
-    <GeneralRule :group-ctrl="groupCtrl" />
+    <GeneralRule :group-ctrl="groupControls" />
     <div class="slotSpacer" />
     <!-- Database Component -->
-    <DatabaseRule :group-ctrl="groupCtrl" />
+    <DatabaseRule :group-ctrl="groupControls" />
     <div class="slotSpacer" />
     <!-- Policy Component -->
-    <PolicyRule :group-ctrl="groupCtrl" />
+    <PolicyRule :group-ctrl="groupControls" />
     <div class="slotSpacer" />
     <!-- Other Boolean/Standard Component -->
-    <StandardRule :group-ctrl="groupCtrl" />
+    <StandardRule :group-ctrl="groupControls" />
     <div class="slotSpacer" />
-    <FairassistRule :group-ctrl="groupCtrl" />
+    <FairassistRule :group-ctrl="groupControls" />
     <div class="query-builder-group-slot__spacer" />
     <button
       class="query-builder-group-slot__group-adding-button"
@@ -50,6 +50,11 @@ export default {
     },
   },
 
+  computed: {
+    groupControls() {
+      return { ...this.groupCtrl, group: this.$parent.$props.query };
+    },
+  },
   methods: {
     /**
      * Add group to query builder

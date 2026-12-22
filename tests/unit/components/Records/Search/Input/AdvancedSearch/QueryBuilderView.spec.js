@@ -153,7 +153,11 @@ describe("QueryBuilderView.vue", () => {
       wrapper = createWrapper();
       const config = wrapper.vm.config;
 
-      expect(config.operators.length).toBe(2);
+      expect(config.operators).toEqual([
+        { name: "AND", identifier: "_and" },
+        { name: "OR", identifier: "_or" },
+        { name: "NOT", identifier: "_not" },
+      ]);
       expect(config.operators[0].identifier).toBe("_and");
 
       expect(config.rules.length).toBe(53);
@@ -279,7 +283,7 @@ describe("QueryBuilderView.vue", () => {
         .findAll("option")
         .slice(1)
         .map((option) => option.attributes("value")),
-    ).toEqual(["_and", "_or"]);
+    ).toEqual(["_and", "_or", "_not"]);
     expect(wrapper.text()).toContain(
       "Select an Operator to apply across all groups",
     );
@@ -292,6 +296,47 @@ describe("QueryBuilderView.vue", () => {
     expect(
       wrapper.findComponent({ name: "GroupCtrlSlot" }).props("groupCtrl").group,
     ).toEqual(wrapper.vm.query);
+  });
+
+  it.each(["_and", "_or"])(
+    "shows the explanation for NOT and hides it when changing to %s",
+    async (operator) => {
+      wrapper = createWrapper();
+      const explanation =
+        "Excludes records that match any filter in this group.";
+      const select = wrapper.get("select.operatorSelect");
+      expect(wrapper.text()).not.toContain(explanation);
+
+      await select.setValue("_not");
+      expect(wrapper.text()).toContain(explanation);
+      expect(wrapper.vm.query.operatorIdentifier).toBe("_not");
+      expect(mockCommit).toHaveBeenCalledWith(
+        "advancedSearch/setAdvancedSearch",
+        { operatorIdentifier: "_not", children: [] },
+      );
+
+      await select.setValue(operator);
+      expect(wrapper.text()).not.toContain(explanation);
+      expect(wrapper.vm.query.operatorIdentifier).toBe(operator);
+    },
+  );
+
+  it("shows the explanation when reopening an existing NOT query", () => {
+    wrapper = createWrapper(
+      {},
+      {
+        "advancedSearch/getEditDialogStatus": true,
+        "advancedSearch/getEditAdvancedSearch": {
+          operatorIdentifier: "_not",
+          children: [],
+        },
+      },
+    );
+
+    expect(wrapper.get("select.operatorSelect").element.value).toBe("_not");
+    expect(wrapper.text()).toContain(
+      "Excludes records that match any filter in this group.",
+    );
   });
 
   it("filters empty edit groups and leaves the original query unchanged", () => {

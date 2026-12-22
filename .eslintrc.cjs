@@ -78,11 +78,18 @@ module.exports = {
   },
   overrides: [
     {
+      files: ["src/**/*.vue"],
+      env: {
+        browser: true,
+      },
+    },
+    {
       files: [
         "**/__tests__/*.{j,t}s?(x)",
         "**/tests/unit/**/*.spec.{j,t}s?(x)",
       ],
       env: {
+        browser: true,
         // jest: true
         // vitest: true,
       },

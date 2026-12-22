@@ -7,20 +7,8 @@ import AdvancedSearchData from "../../fixtures/getAdvancedSearch.json";
 
 describe("AdvancedSearch store methods", () => {
   const { actions, mutations, getters } = AdvancedSearchStore;
-  const returnedVal = AdvancedSearchData;
-  let state = {
-    advancedSearch: {},
-    editAdvancedSearch: {},
-    advancedSearchQuery: {
-      operator: "",
-      fields: [],
-    },
-    advancedSearchResponse: [],
-    errorStatus: false,
-    loadingStatus: false,
-    editDialogStatus: false,
-    advancedSearchDialogStatus: false,
-  };
+  const returnedVal = AdvancedSearchData.data;
+  let state;
   let stub;
 
   beforeAll(() => {
@@ -32,26 +20,165 @@ describe("AdvancedSearch store methods", () => {
     stub.restore();
   });
 
-  it("can check fetchAdvancedSearchResults actions", () => {
-    const commit = vi.fn();
-    actions.fetchAdvancedSearchResults({ commit }, "searchTerm");
-    expect(commit).toHaveBeenCalledTimes(3);
+  beforeEach(() => {
+    state = structuredClone(AdvancedSearchStore.state);
+    stub.reset();
+    stub.resolves(returnedVal);
   });
 
-  it("can check fetchAdvancedSearchResults actions without advanceSearchTerm", () => {
-    const commit = vi.fn();
-    actions.fetchAdvancedSearchResults({ commit });
-    expect(commit).toHaveBeenCalledTimes(3);
+  const createCommit = () =>
+    vi.fn((name, payload) => mutations[name](state, payload));
+
+  it("can check fetchAdvancedSearchResults actions", async () => {
+    const commit = createCommit();
+    await actions.fetchAdvancedSearchResults({ commit, state }, "searchTerm");
+    expect(commit).toHaveBeenCalledTimes(7);
+    expect(commit).toHaveBeenCalledWith(
+      "setAdvancedSearchResponse",
+      returnedVal.advancedSearch,
+    );
+    expect(state.advancedSearchText).toBe("searchTerm");
+    expect(state.errorStatus).toBe(false);
+    expect(state.loadingStatus).toBe(false);
+  });
+
+  it("can check fetchAdvancedSearchResults actions without advanceSearchTerm", async () => {
+    const commit = createCommit();
+    await actions.fetchAdvancedSearchResults({ commit, state });
+    expect(commit).toHaveBeenCalledTimes(7);
+    expect(commit).toHaveBeenCalledWith(
+      "setAdvancedSearchResponse",
+      returnedVal.advancedSearch,
+    );
+    expect(state.advancedSearchText).toBe("");
   });
 
   it("can check fetchAdvancedSearchResults actions with Error response", async () => {
-    const commit = vi.fn();
-    stub.returns({
+    const commit = createCommit();
+    stub.resolves({
       error: "error",
     });
 
-    await actions.fetchAdvancedSearchResults({ commit });
+    await actions.fetchAdvancedSearchResults({ commit, state });
     expect(commit).toHaveBeenCalledWith("setError", true);
+    expect(state.advancedSearchResponse).toEqual([]);
+    expect(state.loadingStatus).toBe(false);
+  });
+
+  it.each([
+    { response: [{ message: "GraphQL query failed" }] },
+    {
+      response: {
+        errors: [{ message: "Search unavailable" }],
+        advancedSearch: [],
+      },
+    },
+    { response: {} },
+    { response: null },
+    { response: undefined },
+    { response: { advancedSearch: null } },
+    { response: { advancedSearch: {} } },
+  ])(
+    "handles an unusable API response $response without leaving stale results or loading",
+    async ({ response }) => {
+      state.advancedSearchResponse = returnedVal.advancedSearch;
+      stub.resolves(response);
+      await actions.fetchAdvancedSearchResults({
+        commit: createCommit(),
+        state,
+      });
+      expect(state.errorStatus).toBe(true);
+      expect(state.loadingStatus).toBe(false);
+      expect(state.advancedSearchResponse).toEqual([]);
+    },
+  );
+
+  it("handles a rejected API request and keeps the search text available for retry", async () => {
+    stub.rejects(new Error("Request timed out"));
+    state.advancedSearchResponse = returnedVal.advancedSearch;
+    await actions.fetchAdvancedSearchResults(
+      { commit: createCommit(), state },
+      "Life Science",
+    );
+    expect(state.errorStatus).toBe(true);
+    expect(state.loadingStatus).toBe(false);
+    expect(state.advancedSearchResponse).toEqual([]);
+    expect(state.advancedSearchText).toBe("Life Science");
+  });
+
+  it.each([
+    { status: 500, code: "ERR_BAD_RESPONSE", message: "Request failed with status code 500" },
+    { status: 403, code: "ERR_BAD_REQUEST", message: "Request failed with status code 403" },
+    { status: null, code: "ERR_NETWORK", message: "Network Error" },
+    { status: null, code: "ECONNABORTED", message: "timeout exceeded" },
+    { status: null, code: null, message: "Unexpected request failure" },
+  ])("logs status $status, code $code and message $message", async ({ status, code, message }) => {
+    const error = new Error(message);
+    if (code !== null) error.code = code;
+    if (status !== null) error.response = { status };
+    stub.rejects(error);
+    state.advancedSearchResponse = returnedVal.advancedSearch;
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await actions.fetchAdvancedSearchResults({ commit: createCommit(), state });
+      expect(log).toHaveBeenCalledExactlyOnceWith("Advanced search failed:", { status, code, message });
+      expect(getters.getErrorDetails(state)).toEqual({ status, code });
+      expect(state.advancedSearchResponse).toEqual([]);
+      expect(state.errorStatus).toBe(true);
+      expect(state.loadingStatus).toBe(false);
+    }
+    finally {
+      log.mockRestore();
+    }
+  });
+
+  it("accepts an empty result as a successful search", async () => {
+    state.errorStatus = true;
+    state.errorDetails = { status: 500, code: "ERR_BAD_RESPONSE" };
+    stub.resolves({ advancedSearch: [] });
+    await actions.fetchAdvancedSearchResults({ commit: createCommit(), state });
+    expect(state.errorStatus).toBe(false);
+    expect(state.errorDetails).toBeNull();
+    expect(state.loadingStatus).toBe(false);
+    expect(state.advancedSearchResponse).toEqual([]);
+  });
+
+  it("clears the previous error while retrying the same filters and restores results on success", async () => {
+    state.advancedSearch = {
+      operatorIdentifier: "_and",
+      children: [
+        {
+          operatorIdentifier: "_not",
+          children: [{ identifier: "subjects", value: ["Life Science"] }],
+        },
+      ],
+    };
+    const commit = createCommit();
+    stub.onFirstCall().rejects(new Error("Network unavailable"));
+    await actions.fetchAdvancedSearchResults({ commit, state }, "Saved search");
+    expect(state.errorStatus).toBe(true);
+    const request = structuredClone(stub.firstCall.args[0]);
+    state.errorDetails = { status: null, code: "ERR_NETWORK" };
+    let finishRetry;
+    stub.onSecondCall().callsFake(
+      () =>
+        new Promise((resolve) => {
+          finishRetry = resolve;
+        }),
+    );
+    const retry = actions.fetchAdvancedSearchResults(
+      { commit, state },
+      state.advancedSearchText,
+    );
+    expect(state.errorStatus).toBe(false);
+    expect(state.loadingStatus).toBe(true);
+    expect(state.errorDetails).toBeNull();
+    expect(stub.secondCall.args[0]).toEqual(request);
+    finishRetry(returnedVal);
+    await retry;
+    expect(state.advancedSearchResponse).toEqual(returnedVal.advancedSearch);
+    expect(state.errorStatus).toBe(false);
+    expect(state.loadingStatus).toBe(false);
   });
 
   it("can check resetAdvancedSearchResponse actions", () => {
@@ -125,11 +252,17 @@ describe("AdvancedSearch store methods", () => {
   });
 
   it("can check resetAdvancedSearch mutations", () => {
+    state.errorStatus = true;
+    state.errorDetails = { status: 503, code: "ERR_BAD_RESPONSE" };
+    state.loadingStatus = true;
     mutations.resetAdvancedSearch(state);
     expect(state.advancedSearch).toStrictEqual({});
     expect(state.advancedSearchQuery["operator"]).toStrictEqual("");
     expect(state.advancedSearchQuery["fields"]).toStrictEqual([]);
     expect(state.advancedSearchResponse).toStrictEqual([]);
+    expect(state.errorStatus).toBe(false);
+    expect(state.errorDetails).toBeNull();
+    expect(state.loadingStatus).toBe(false);
   });
 
   it("can check setError mutations", () => {

@@ -8,12 +8,13 @@
       <option
         v-for="rule in policyQueryBuilderComponents()"
         :key="rule.identifier"
+        :disabled="groupCtrl?.group?.children.some((child) => child.identifier === rule.identifier)"
         :value="rule.identifier"
         v-text="rule.name"
       />
     </select>
     <button
-      :disabled="selectedPolicyRule === ''"
+      :disabled="selectedPolicyRule === '' || groupCtrl?.group?.children.some((child) => child.identifier === selectedPolicyRule)"
       class="query-builder-group-slot__rule-adding-button ml-3"
       @click="addNewRule(groupCtrl, selectedPolicyRule)"
     >

@@ -88,6 +88,26 @@ describe("AdvancedSearchSelection.vue", () => {
 
   // --- METHOD TESTS ---
 
+  it.each([
+    ["_and", "Records must match all of the groups below."],
+    ["_or", "Records can match any of the groups below."],
+    ["_not", "Records must not match any of the groups below."],
+    ["unknown", undefined],
+  ])("explains the top-level operator %s", (operator, expected) => {
+    wrapper = mountComponent();
+    expect(wrapper.vm.topLevelOperatorText(operator)).toBe(expected);
+  });
+
+  it.each([
+    ["_and", "Includes records matching all of the sets in this group."],
+    ["_or", "Includes records matching any of the sets in this group."],
+    ["_not", "Excludes records matching any of the sets in this group."],
+    ["unknown", undefined],
+  ])("explains the group-level operator %s", (operator, expected) => {
+    wrapper = mountComponent();
+    expect(wrapper.vm.groupLevelOperatorText(operator)).toBe(expected);
+  });
+
   it("formats operators in printOperator", () => {
     wrapper = mountComponent();
     expect(wrapper.vm.printOperator("_and")).toBe("And");

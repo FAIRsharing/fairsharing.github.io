@@ -1,18 +1,20 @@
-import { shallowMount } from "@vue/test-utils";
+import { flushPromises, shallowMount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createVuetify } from "vuetify";
 import { createStore } from "vuex";
 import {
-  VDataIteratorStub,
-  VBtnToggleStub,
-  VDataTableFooterStub,
-  VSlotStub,
   VBtnStub,
+  VBtnToggleStub,
+  VDataIteratorStub,
+  VDataTableFooterStub,
   VIconStub,
-  VTextFieldStub,
   VSelectStub,
+  VSlotStub,
+  VTextFieldStub,
 } from "../../../stubs/index.js";
 import AdvancedSearchResultTable from "@/views/AdvancedSearch/AdvancedSearchResultTable.vue";
+import AdvancedSearchStore from "@/store/AdvancedSearchComponents/advancedSearch.js";
+import GraphClient from "@/lib/GraphClient/GraphClient.js";
 
 vi.mock("@/utils/recordsCardUtils", () => ({
   default: {
@@ -33,16 +35,25 @@ describe("AdvancedSearchResultTable.vue", () => {
 
   const mockRoute = { query: {} };
 
-  const createVuexStore = (getterOverrides = {}) => {
+  const createVuexStore = (getterOverrides = {}, moduleOverride) => {
     mockFetchAction = vi.fn();
     return createStore({
       modules: {
-        advancedSearch: {
+        advancedSearch: moduleOverride || {
           namespaced: true,
+          state: () => ({
+            error: getterOverrides.error || false,
+            errorDetails: getterOverrides.errorDetails || null,
+            loading: getterOverrides.loading || false,
+            response: getterOverrides.response || [],
+            text: getterOverrides.text || "",
+          }),
           getters: {
-            getAdvancedSearchResponse: () => getterOverrides.response || [],
-            getLoadingStatus: () => getterOverrides.loading || false,
-            getErrorStatus: () => getterOverrides.error || false,
+            getAdvancedSearchResponse: (state) => state.response,
+            getLoadingStatus: (state) => state.loading,
+            getErrorStatus: (state) => state.error,
+            getErrorDetails: (state) => state.errorDetails,
+            getAdvancedSearchText: (state) => state.text,
             getAdvancedSearchQuery: () =>
               getterOverrides.query || { fields: [] },
           },
@@ -56,8 +67,8 @@ describe("AdvancedSearchResultTable.vue", () => {
     });
   };
 
-  const mountComponent = (getters = {}, routeQuery = {}) => {
-    store = createVuexStore(getters);
+  const mountComponent = (getters = {}, routeQuery = {}, moduleOverride) => {
+    store = createVuexStore(getters, moduleOverride);
     vi.spyOn(store, "commit");
 
     vuetify = createVuetify();
@@ -70,7 +81,7 @@ describe("AdvancedSearchResultTable.vue", () => {
           $route: mockRoute,
         },
         stubs: {
-          ErrorPage: true,
+          VAlert: VSlotStub,
           SaveSearchButton: true,
           RecordStatus: true,
           TagChips: true,
@@ -113,9 +124,13 @@ describe("AdvancedSearchResultTable.vue", () => {
     vi.unstubAllEnvs();
   });
 
-  it("renders ErrorPage when getErrorStatus is true", () => {
+  it("renders a retryable search error instead of a 404 when getErrorStatus is true", () => {
     wrapper = mountComponent({ error: true });
-    expect(wrapper.find("error-page-stub").exists()).toBe(true);
+    expect(wrapper.get('[role="alert"]').text()).toContain(
+      "Unable to load search results. Please try again.",
+    );
+    expect(wrapper.get("button").text()).toBe("Retry");
+    expect(wrapper.find("error-page-stub").exists()).toBe(false);
     expect(wrapper.find('[data-test="iterator"]').exists()).toBe(false);
   });
 
@@ -123,6 +138,110 @@ describe("AdvancedSearchResultTable.vue", () => {
     wrapper = mountComponent({ error: false });
     expect(wrapper.find("error-page-stub").exists()).toBe(false);
     expect(wrapper.find('[data-test="iterator"]').exists()).toBe(true);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
+  it.each([
+    [400, "ERR_BAD_REQUEST", "The search request could not be processed. Check your filters and try again."],
+    [401, "ERR_BAD_REQUEST", "Your session has expired. Please sign in and try again."],
+    [403, "ERR_BAD_REQUEST", "You do not have permission to perform this search."],
+    [404, "ERR_BAD_REQUEST", "The search service could not be found. Please try again later."],
+    [408, "ERR_BAD_REQUEST", "The search request timed out. Please try again."],
+    [429, "ERR_BAD_REQUEST", "Too many search requests. Please wait a moment and try again."],
+    [500, "ERR_BAD_RESPONSE", "The search service encountered a server error. Please try again later."],
+    [502, "ERR_BAD_RESPONSE", "The search service encountered a server error. Please try again later."],
+    [503, "ERR_BAD_RESPONSE", "The search service is temporarily unavailable. Please try again later."],
+    [504, "ERR_BAD_RESPONSE", "The search request timed out. Please try again."],
+    [null, "ERR_NETWORK", "Unable to connect to the search service. Check your connection and try again."],
+    [null, "ECONNABORTED", "The search request timed out. Please try again."],
+    [null, "ETIMEDOUT", "The search request timed out. Please try again."],
+    [422, "ERR_BAD_REQUEST", "Unable to load search results. Please try again."],
+    [null, null, "Unable to load search results. Please try again."],
+  ])("renders an actionable error for status %s and code %s with Retry", async (status, code, message) => {
+    wrapper = mountComponent({ error: true, errorDetails: { status, code } });
+    expect(wrapper.get('[role="alert"]').text()).toContain(message);
+    expect(wrapper.find("error-page-stub").exists()).toBe(false);
+    expect(wrapper.get("button").text()).toBe("Retry");
+    await wrapper.get("button").trigger("click");
+    expect(mockFetchAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries the current search text without replacing its filters with URL values", async () => {
+    const query = {
+      operator: "_not",
+      fields: [{ operator: "_or", subjects: ["life science"] }],
+    };
+    wrapper = mountComponent(
+      { error: true, text: "Current search", query },
+      { q: "Older search" },
+    );
+    expect(mockFetchAction).not.toHaveBeenCalled();
+    await wrapper.get("button").trigger("click");
+    expect(mockFetchAction).toHaveBeenCalledTimes(1);
+    expect(mockFetchAction).toHaveBeenCalledWith(
+      expect.any(Object),
+      "Current search",
+    );
+    expect(store.getters["advancedSearch/getAdvancedSearchQuery"]).toEqual(
+      query,
+    );
+    expect(store.commit).not.toHaveBeenCalled();
+  });
+
+  it("disables Retry and prevents another request while loading", async () => {
+    wrapper = mountComponent({ error: true, loading: true });
+    expect(wrapper.get("button").element.disabled).toBe(true);
+    expect(wrapper.findComponent(VBtnStub).props("loading")).toBe(true);
+    await wrapper.get("button").trigger("click");
+    await wrapper.vm.retrySearch();
+    expect(mockFetchAction).not.toHaveBeenCalled();
+  });
+
+  it("recovers from a failed API request through Retry using the real search store", async () => {
+    let finishRetry;
+    const executeQuery = vi
+      .spyOn(GraphClient.prototype, "executeQuery")
+      .mockRejectedValueOnce(Object.assign(new Error("Network Error"), { code: "ERR_NETWORK" }))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishRetry = resolve;
+          }),
+      );
+    wrapper = mountComponent(
+      {},
+      {
+        q: "Life Science",
+        operator: "_and",
+        fields:
+          "(operator=_not&subjects=Life%20Science&databasetype=knowledgebase+knowledgebase_and_repository)",
+      },
+      {
+        ...AdvancedSearchStore,
+        state: () => structuredClone(AdvancedSearchStore.state),
+      },
+    );
+    await flushPromises();
+    expect(wrapper.get('[role="alert"]').text()).toContain(
+      "Unable to connect to the search service. Check your connection and try again.",
+    );
+    expect(executeQuery).toHaveBeenCalledTimes(1);
+    const request = structuredClone(executeQuery.mock.calls[0][0]);
+    await wrapper.get("button").trigger("click");
+    expect(executeQuery).toHaveBeenCalledTimes(2);
+    expect(executeQuery.mock.calls[1][0]).toEqual(request);
+    expect(store.state.advancedSearch.loadingStatus).toBe(true);
+    expect(store.state.advancedSearch.errorStatus).toBe(false);
+    expect(store.state.advancedSearch.errorDetails).toBeNull();
+    await wrapper.vm.retrySearch();
+    expect(executeQuery).toHaveBeenCalledTimes(2);
+    finishRetry({ advancedSearch: [{ id: 42, name: "Recovered record" }] });
+    await flushPromises();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain("Recovered record");
+    expect(store.state.advancedSearch.loadingStatus).toBe(false);
+    expect(store.state.advancedSearch.errorStatus).toBe(false);
+    expect(store.state.advancedSearch.advancedSearchText).toBe("Life Science");
   });
 
   // --- COMPUTED PROPERTY TESTS ---
@@ -396,6 +515,145 @@ describe("AdvancedSearchResultTable.vue", () => {
       expect(mockFetchAction).toHaveBeenCalledWith(expect.any(Object), q);
     },
   );
+
+  it.each([
+    ["C%2B%2B", "C++"],
+    ["Research%20%26%20Development", "Research & Development"],
+    ["a%3Db", "a=b"],
+    ["Alpha)%2C(Beta", "Alpha),(Beta"],
+    ["100%25%20ready", "100% ready"],
+    ["literal%252B", "literal%2B"],
+    ["caf%C3%A9%20%2F%20%E6%95%B0%E6%8D%AE", "café / 数据"],
+    ["100%", "100%"],
+    ["%ZZ", "%ZZ"],
+    ["%E0%A4%A", "%E0%A4%A"],
+    ["a=b", "a=b"],
+  ])(
+    "decodes the filter value %j once and tolerates legacy percent characters",
+    (encoded, value) => {
+      wrapper = mountComponent(
+        {},
+        {
+          operator: "_and",
+          fields: `(operator=_or&name=${encoded})`,
+        },
+      );
+      expect(store.commit).toHaveBeenCalledWith(
+        "advancedSearch/setAdvancedSearch",
+        {
+          operatorIdentifier: "_and",
+          children: [
+            {
+              operatorIdentifier: "_or",
+              children: [{ identifier: "name", value: [value] }],
+            },
+          ],
+        },
+      );
+    },
+  );
+
+  it("separates list delimiters before decoding literal plus signs and ampersands", () => {
+    wrapper = mountComponent(
+      {},
+      {
+        operator: "_and",
+        fields:
+          "(operator=_or&name=C%2B%2B+Research%20%26%20Development&isRecommended=true)",
+      },
+    );
+    expect(store.commit).toHaveBeenCalledWith(
+      "advancedSearch/setAdvancedSearch",
+      {
+        operatorIdentifier: "_and",
+        children: [
+          {
+            operatorIdentifier: "_or",
+            children: [
+              { identifier: "name", value: ["C++", "Research & Development"] },
+              { identifier: "isRecommended", value: "true" },
+            ],
+          },
+        ],
+      },
+    );
+  });
+
+  it.each(["operator=_and", "operator"])(
+    "parses comma-separated URL groups independently with %s in the second group",
+    (secondOperator) => {
+      wrapper = mountComponent(
+        {},
+        {
+          q: "tests",
+          operator: "_and",
+          fields: `(operator=_not&registry=fairassist),(${secondOperator}&databasetype=knowledgebase)`,
+        },
+      );
+      const expected = {
+        operatorIdentifier: "_and",
+        children: [
+          {
+            operatorIdentifier: "_not",
+            children: [{ identifier: "registry", value: ["fairassist"] }],
+          },
+          {
+            operatorIdentifier: "_and",
+            children: [
+              { identifier: "databasetype", value: ["knowledgebase"] },
+            ],
+          },
+        ],
+      };
+
+      expect(store.commit).toHaveBeenCalledWith(
+        "advancedSearch/setAdvancedSearch",
+        expected,
+      );
+      expect(store.commit).toHaveBeenCalledWith(
+        "advancedSearch/setEditAdvancedSearch",
+        expected,
+      );
+      expect(mockFetchAction).toHaveBeenCalledWith(expect.any(Object), "tests");
+    },
+  );
+
+  it("preserves list values and parentheses inside values across three URL groups", () => {
+    wrapper = mountComponent(
+      {},
+      {
+        operator: "_and",
+        fields:
+          "(operator=_not&registry=fairassist),(operator=_or&databasetype=knowledgebase+repository),(operator=_and&name=Example (database))",
+      },
+    );
+
+    expect(store.commit).toHaveBeenCalledWith(
+      "advancedSearch/setAdvancedSearch",
+      {
+        operatorIdentifier: "_and",
+        children: [
+          {
+            operatorIdentifier: "_not",
+            children: [{ identifier: "registry", value: ["fairassist"] }],
+          },
+          {
+            operatorIdentifier: "_or",
+            children: [
+              {
+                identifier: "databasetype",
+                value: ["knowledgebase", "repository"],
+              },
+            ],
+          },
+          {
+            operatorIdentifier: "_and",
+            children: [{ identifier: "name", value: ["Example (database)"] }],
+          },
+        ],
+      },
+    );
+  });
 
   it.each([
     { response: [{ id: 1, name: "Cached result" }] },

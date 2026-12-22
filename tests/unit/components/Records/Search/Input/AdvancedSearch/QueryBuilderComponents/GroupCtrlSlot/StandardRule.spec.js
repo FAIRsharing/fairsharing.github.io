@@ -1,3 +1,4 @@
+import { reactive } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { shallowMount } from "@vue/test-utils";
 import StandardRule from "@/components/Records/Search/Input/AdvancedSearch/QueryBuilderComponents/GroupCtrlSlot/StandardRule.vue";
@@ -59,6 +60,23 @@ describe("StandardRule.vue", () => {
   });
 
   describe("User Interactions", () => {
+    it("disables an added rule and enables it again when removed from the group", async () => {
+      const group = reactive({ operatorIdentifier: "_and", children: [] });
+      mockGroupCtrl.addRule.mockImplementation((identifier) => {
+        group.children.push({ identifier, value: [] });
+      });
+      await wrapper.setProps({ groupCtrl: { ...mockGroupCtrl, group } });
+      const option = wrapper.get('option[value="standardtype"]');
+      expect(option.element.disabled).toBe(false);
+      await wrapper.get("select").setValue("standardtype");
+      await wrapper.get("button").trigger("click");
+      expect(option.element.disabled).toBe(true);
+      expect(wrapper.vm.selectedStandardRule).toBe("");
+      group.children.splice(0, 1);
+      await wrapper.vm.$nextTick();
+      expect(option.element.disabled).toBe(false);
+    });
+
     it("enables the button when a rule is selected", async () => {
       const button = wrapper.find("button");
       expect(button.attributes("disabled")).toBeDefined();

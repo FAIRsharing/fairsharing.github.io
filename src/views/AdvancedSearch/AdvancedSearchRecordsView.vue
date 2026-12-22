@@ -41,15 +41,14 @@
       </v-row>
     </v-container>
     <!--Dialog Box -->
-    <AdvancedSearchDialogBox />
+    <AdvancedSearchDialogBox no-loading="true" />
 
     <!--Save Search Stepper in Dialog Box -->
     <SaveSearchStepper />
   </div>
 </template>
 <script>
-import {mapActions, mapGetters, mapState} from "vuex";
-
+import { mapActions, mapGetters, mapState } from "vuex";
 import JumpToTop from "@/components/Navigation/jumpToTop.vue";
 import Loaders from "@/components/Navigation/Loaders.vue";
 import AdvancedSearchDialogBox from "@/components/Records/Search/Input/AdvancedSearch/AdvancedSearchDialogBox.vue";
